@@ -1,0 +1,255 @@
+<template>
+  <section class="opd-page">
+    <template lwc:if={bannerMessage}>
+      <div class={bannerClass} role="status">{bannerMessage}</div>
+    </template>
+
+    <template lwc:if={selectedEncounter}>
+      <div class="workspace-header">
+        <button type="button" class="btn btn--secondary" onclick={backToQueue}>
+          ← Back to OPD Queue
+        </button>
+        <div class="workspace-actions">
+          <shared-status-pill label={encounterStatusLabel} tone={encounterStatusTone}></shared-status-pill>
+          <template lwc:if={canFinalize}>
+            <button type="button" class="btn btn--primary" onclick={openFinalizeConfirm}>
+              Finalize Encounter
+            </button>
+          </template>
+          <template lwc:if={canAmend}>
+            <button type="button" class="btn btn--secondary" onclick={openAmendModal}>
+              + Add Amendment
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <shared-patient-banner patient={patientBannerData}></shared-patient-banner>
+
+      <div class="workspace-grid">
+        <div class="card">
+          <h3 class="card-title">Clinical Documentation</h3>
+          <div class="form-stack">
+            <div class="field">
+              <label for="opd-cc">Chief Complaint</label>
+              <textarea
+                id="opd-cc"
+                name="chief_complaint"
+                rows="2"
+                readonly={isFinalized}
+                oninput={handleDocInput}
+              >{docForm.chief_complaint}</textarea>
+            </div>
+            <div class="field">
+              <label for="opd-notes">Clinical Notes</label>
+              <textarea
+                id="opd-notes"
+                name="clinical_notes"
+                rows="4"
+                readonly={isFinalized}
+                oninput={handleDocInput}
+              >{docForm.clinical_notes}</textarea>
+            </div>
+            <div class="field">
+              <label for="opd-diag">Diagnosis Summary</label>
+              <textarea
+                id="opd-diag"
+                name="diagnosis_summary"
+                rows="2"
+                readonly={isFinalized}
+                oninput={handleDocInput}
+              >{docForm.diagnosis_summary}</textarea>
+            </div>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="opd-fdate">Follow-Up Date &amp; Time</label>
+                <input
+                  id="opd-fdate"
+                  name="follow_up_at"
+                  type="datetime-local"
+                  value={docForm.follow_up_at}
+                  readonly={isFinalized}
+                  oninput={handleDocInput}
+                />
+              </div>
+              <div class="field">
+                <label for="opd-fplan">Follow-Up Plan</label>
+                <input
+                  id="opd-fplan"
+                  name="follow_up_plan"
+                  type="text"
+                  value={docForm.follow_up_plan}
+                  readonly={isFinalized}
+                  oninput={handleDocInput}
+                />
+              </div>
+            </div>
+            <template lwc:if={canEditDraft}>
+              <div class="right-actions">
+                <button type="button" class="btn btn--primary" disabled={isSavingDoc} onclick={saveDraft}>
+                  <template lwc:if={isSavingDoc}>Saving...</template>
+                  <template lwc:else>Save Draft</template>
+                </button>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div class="side-stack">
+          <div class="card">
+            <h3 class="card-title">Vitals &amp; Observations</h3>
+            <template lwc:if={canEditDraft}>
+              <div class="obs-form">
+                <select aria-label="Observation type" name="code" onchange={handleObsInput}>
+                  <template for:each={observationOptions} for:item="opt">
+                    <option key={opt.value} value={opt.value} selected={opt.selected}>{opt.label}</option>
+                  </template>
+                </select>
+                <input
+                  type="number"
+                  step="any"
+                  name="value"
+                  placeholder="Value"
+                  value={obsForm.value}
+                  oninput={handleObsInput}
+                />
+                <span class="unit-badge">{obsForm.unit}</span>
+                <button type="button" class="btn btn--secondary" onclick={handleAddObservation}>Add</button>
+              </div>
+            </template>
+
+            <template lwc:if={hasObservations}>
+              <ul class="obs-list">
+                <template for:each={selectedEncounter.observations} for:item="obs">
+                  <li key={obs.id} class="obs-item">
+                    <strong>{obs.code}</strong>
+                    <span>{obs.value} {obs.unit}</span>
+                  </li>
+                </template>
+              </ul>
+            </template>
+            <template lwc:else>
+              <p class="muted">No observations recorded.</p>
+            </template>
+          </div>
+
+          <template lwc:if={hasNoteVersions}>
+            <div class="card">
+              <h3 class="card-title">Note Version History</h3>
+              <ul class="version-list">
+                <template for:each={selectedEncounter.note_versions} for:item="ver">
+                  <li key={ver.id} class="version-item">
+                    <div class="version-top">
+                      <strong>v{ver.version_number}</strong>
+                      <span class="muted">{ver.author_username}</span>
+                    </div>
+                    <p class="version-body">{ver.content}</p>
+                    <template lwc:if={ver.amendment_reason}>
+                      <p class="muted">Reason: {ver.amendment_reason}</p>
+                    </template>
+                  </li>
+                </template>
+              </ul>
+            </div>
+          </template>
+        </div>
+      </div>
+    </template>
+    <template lwc:else>
+      <div class="opd-toolbar">
+        <h2 class="page-heading">OPD Consultation Queue</h2>
+        <div class="filter-group">
+          <input type="date" aria-label="Queue date" value={filterDate} onchange={handleDateChange} />
+          <select aria-label="Department filter" onchange={handleDeptChange}>
+            <option value="">All Departments</option>
+            <template for:each={departmentOptions} for:item="d">
+              <option key={d.value} value={d.value} selected={d.selected}>{d.label}</option>
+            </template>
+          </select>
+        </div>
+      </div>
+
+      <template lwc:if={isLoading}>
+        <shared-loading-state message="Loading OPD queue..."></shared-loading-state>
+      </template>
+      <template lwc:elseif={errorMessage}>
+        <div class="alert alert--error" role="alert">{errorMessage}</div>
+      </template>
+      <template lwc:elseif={hasQueue}>
+        <shared-data-table
+          columns={queueColumns}
+          rows={queueRows}
+          key-field="id"
+          action-label={queueActionLabel}
+          onrowaction={handleOpenVisit}
+        ></shared-data-table>
+        <shared-pagination
+          page={page}
+          page-size={pageSize}
+          total-count={totalCount}
+          onpagechange={handlePageChange}
+        ></shared-pagination>
+      </template>
+      <template lwc:else>
+        <shared-empty-state
+          title="No OPD visits in queue"
+          description="Checked-in patients from Reception will appear here."
+        ></shared-empty-state>
+      </template>
+    </template>
+
+    <!-- Finalize Confirmation Modal -->
+    <shared-modal open={finalizeModalOpen} title="Finalize OPD Encounter" onclose={closeFinalizeConfirm}>
+      <template lwc:if={finalizeModalOpen}>
+        <p>
+          Finalizing locks clinical documentation and marks the visit completed. Any future changes will require a formal amendment.
+        </p>
+      </template>
+      <div slot="footer" class="modal-actions">
+        <button type="button" class="btn btn--ghost" onclick={closeFinalizeConfirm}>Cancel</button>
+        <button type="button" class="btn btn--primary" onclick={confirmFinalize}>Confirm Finalize</button>
+      </div>
+    </shared-modal>
+
+    <!-- Amendment Modal -->
+    <shared-modal open={amendModalOpen} title="Add Clinical Amendment" onclose={closeAmendModal}>
+      <template lwc:if={amendModalOpen}>
+        <div class="form-stack">
+          <div class="field">
+            <label for="amend-reason">Amendment Reason *</label>
+            <input
+              id="amend-reason"
+              name="amendment_reason"
+              type="text"
+              value={amendForm.amendment_reason}
+              oninput={handleAmendInput}
+            />
+          </div>
+          <div class="field">
+            <label for="amend-content">Updated Clinical Notes *</label>
+            <textarea
+              id="amend-content"
+              name="content"
+              rows="4"
+              oninput={handleAmendInput}
+            >{amendForm.content}</textarea>
+          </div>
+          <div class="field">
+            <label for="amend-diag">Diagnosis Summary</label>
+            <input
+              id="amend-diag"
+              name="diagnosis_summary"
+              type="text"
+              value={amendForm.diagnosis_summary}
+              oninput={handleAmendInput}
+            />
+          </div>
+        </div>
+      </template>
+      <div slot="footer" class="modal-actions">
+        <button type="button" class="btn btn--ghost" onclick={closeAmendModal}>Cancel</button>
+        <button type="button" class="btn btn--primary" onclick={submitAmendment}>Save Amendment</button>
+      </div>
+    </shared-modal>
+  </section>
+</template>

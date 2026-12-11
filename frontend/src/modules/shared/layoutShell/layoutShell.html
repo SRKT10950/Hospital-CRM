@@ -1,0 +1,71 @@
+<template>
+  <div class={shellClass}>
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-header">
+        <span class="brand-mark">Healthcare CRM</span>
+        <button
+          type="button"
+          class="mobile-close-btn"
+          aria-label="Close navigation menu"
+          onclick={closeMobileNav}
+        >
+          ✕
+        </button>
+      </div>
+
+      <nav class="nav-list">
+        <template for:each={navItems} for:item="item">
+          <a
+            key={item.id}
+            href={item.path}
+            data-path={item.path}
+            class={item.linkClass}
+            aria-current={item.ariaCurrent}
+            onclick={handleNavClick}
+          >
+            {item.label}
+          </a>
+        </template>
+      </nav>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            class="menu-toggle-btn"
+            aria-label="Open navigation menu"
+            aria-expanded={mobileNavOpen}
+            onclick={toggleMobileNav}
+          >
+            ☰
+          </button>
+          <h1 class="page-title">{pageTitle}</h1>
+        </div>
+
+        <div class="topbar-right">
+          <div class="user-summary">
+            <span class="user-name">{displayName}</span>
+            <template lwc:if={roleSummary}>
+              <span class="user-roles">{roleSummary}</span>
+            </template>
+          </div>
+          <button
+            type="button"
+            class="logout-btn"
+            disabled={isLoggingOut}
+            onclick={handleLogoutClick}
+          >
+            <template lwc:if={isLoggingOut}>Signing out...</template>
+            <template lwc:else>Sign Out</template>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <slot></slot>
+      </main>
+    </div>
+  </div>
+</template>

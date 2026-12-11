@@ -1,0 +1,170 @@
+<template>
+  <section class="pr-page">
+    <div class="card no-print">
+      <div class="toolbar">
+        <div class="picker-col">
+          <shared-patient-picker
+            label="Select Patient Chart"
+            placeholder="Search patient by name or MRN..."
+            onselect={handlePatientSelect}
+          ></shared-patient-picker>
+        </div>
+        <div class="filter-group">
+          <div class="field">
+            <label for="pr-purpose">Access Purpose</label>
+            <select id="pr-purpose" class="input" data-field="purpose" onchange={handleFilterChange}>
+              <option value="care_delivery">Care Delivery</option>
+              <option value="billing_audit">Billing / Audit</option>
+              <option value="discharge_review">Discharge Review</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pr-from">From</label>
+            <input id="pr-from" type="date" class="input" data-field="dateFrom" value={dateFrom} onchange={handleFilterChange} />
+          </div>
+          <div class="field">
+            <label for="pr-to">To</label>
+            <input id="pr-to" type="date" class="input" data-field="dateTo" value={dateTo} onchange={handleFilterChange} />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <template lwc:if={hasPatient}>
+      <shared-patient-banner patient={patient}></shared-patient-banner>
+
+      <div class="section-bar no-print">
+        <div class="tabs-bar">
+          <template for:each={sectionTabs} for:item="tab">
+            <button
+              key={tab.id}
+              type="button"
+              class={tab.btnClass}
+              data-section={tab.id}
+              onclick={selectSection}
+            >
+              {tab.label}
+            </button>
+          </template>
+        </div>
+        <div class="section-actions">
+          <template lwc:if={canUploadDocs}>
+            <button type="button" class="btn btn--secondary" onclick={openUploadModal}>
+              + Upload Document
+            </button>
+          </template>
+          <button type="button" class="btn btn--primary" onclick={printChart}>
+            Print / Export Chart
+          </button>
+        </div>
+      </div>
+
+      <template lwc:if={isLoading}>
+        <shared-loading-state message="Loading patient chart..."></shared-loading-state>
+      </template>
+      <template lwc:else>
+        <div class="card">
+          <h3 class="card-title">Unified Clinical &amp; Financial Timeline ({totalCount})</h3>
+          <div class="timeline-list">
+            <template for:each={formattedTimeline} for:item="item">
+              <article key={item.id} class="timeline-item">
+                <div class="timeline-meta">
+                  <shared-status-pill label={item.sectionLabel} tone={item.tone}></shared-status-pill>
+                  <span class="muted">{item.timeDisplay}</span>
+                  <span class="muted">{item.status}</span>
+                </div>
+                <div class="timeline-title"><strong>{item.title}</strong></div>
+                <p class="timeline-summary">{item.summary}</p>
+                <template lwc:if={item.actor}>
+                  <span class="muted">By: {item.actor}</span>
+                </template>
+              </article>
+            </template>
+          </div>
+          <div class="pagination-bar no-print">
+            <span class="muted">Page {page}</span>
+            <div class="pagination-actions">
+              <button type="button" class="btn btn--secondary btn--sm" disabled={hasPrevPage} onclick={handlePrevPage}>
+                Prev
+              </button>
+              <button type="button" class="btn btn--secondary btn--sm" onclick={handleNextPage}>
+                Next
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Authorized Documents</h3>
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>Title</th>
+                <th>Type</th>
+                <th>Filename</th>
+                <th>Sensitivity</th>
+                <th>Uploaded By</th>
+                <th class="no-print">Download</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={documents} for:item="doc">
+                <tr key={doc.id}>
+                  <td><strong>{doc.title}</strong></td>
+                  <td>{doc.document_type}</td>
+                  <td>{doc.original_filename}</td>
+                  <td>{doc.sensitivity}</td>
+                  <td>{doc.uploaded_by_name}</td>
+                  <td class="no-print">
+                    <a href={doc.download_url} target="_blank" rel="noopener noreferrer" class="btn btn--secondary btn--sm">
+                      Download
+                    </a>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
+    </template>
+
+    <template lwc:if={showUploadModal}>
+      <shared-modal open={showUploadModal} title="Upload Patient Document" onclose={closeUploadModal}>
+        <div class="form-stack">
+          <div class="field">
+            <label for="doc-title">Title</label>
+            <input id="doc-title" type="text" class="input" data-field="docTitle" value={docTitle} oninput={handleDocField} />
+          </div>
+          <div class="field">
+            <label for="doc-type">Document Type</label>
+            <select id="doc-type" class="input" data-field="docType" onchange={handleDocField}>
+              <option value="lab_report">Lab Report</option>
+              <option value="imaging">Imaging / Scan</option>
+              <option value="discharge_summary">Discharge Summary</option>
+              <option value="prescription">Prescription</option>
+              <option value="consent">Consent Form</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="doc-sens">Sensitivity</label>
+            <select id="doc-sens" class="input" data-field="docSensitivity" onchange={handleDocField}>
+              <option value="standard">Standard</option>
+              <option value="restricted">Restricted</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="doc-file">File (Max 10 MB)</label>
+            <input id="doc-file" type="file" class="input" onchange={handleFileChange} />
+          </div>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeUploadModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitUpload}>
+            Upload
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+  </section>
+</template>

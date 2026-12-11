@@ -1,0 +1,346 @@
+<template>
+  <section class="rec-page">
+    <!-- Queue Summary Cards -->
+    <div class="summary-grid">
+      <div class="summary-card">
+        <span class="summary-label">Total Visits</span>
+        <strong class="summary-val">{summaryCounts.total}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Checked In</span>
+        <strong class="summary-val">{summaryCounts.checked_in}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">In Consultation</span>
+        <strong class="summary-val">{summaryCounts.in_consultation}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Completed</span>
+        <strong class="summary-val">{summaryCounts.completed}</strong>
+      </div>
+      <div class="summary-card">
+        <span class="summary-label">Cancelled</span>
+        <strong class="summary-val">{summaryCounts.cancelled}</strong>
+      </div>
+    </div>
+
+    <!-- Toolbar & Filters -->
+    <div class="rec-toolbar">
+      <div class="tab-group">
+        <button type="button" class={queueTabClass} onclick={showQueueTab}>Work Queue</button>
+        <button type="button" class={apptTabClass} onclick={showApptTab}>Appointments</button>
+      </div>
+
+      <div class="filter-group">
+        <input type="date" aria-label="Filter by date" value={filterDate} onchange={handleDateChange} />
+        <select aria-label="Filter by department" onchange={handleDeptFilterChange}>
+          <option value="">All Departments</option>
+          <template for:each={departmentOptions} for:item="dept">
+            <option key={dept.value} value={dept.value} selected={dept.selected}>{dept.label}</option>
+          </template>
+        </select>
+        <select aria-label="Filter by status" onchange={handleStatusFilterChange}>
+          <option value="">All Statuses</option>
+          <template for:each={statusFilterOptions} for:item="st">
+            <option key={st.value} value={st.value} selected={st.selected}>{st.label}</option>
+          </template>
+        </select>
+      </div>
+
+      <template lwc:if={canManage}>
+        <div class="action-group">
+          <button type="button" class="btn btn--secondary" onclick={openAppointmentModal}>
+            + Book Appointment
+          </button>
+          <button type="button" class="btn btn--primary" onclick={openCheckInModal}>
+            + Walk-In Check-In
+          </button>
+        </div>
+      </template>
+    </div>
+
+    <template lwc:if={bannerMessage}>
+      <div class={bannerClass} role="status">{bannerMessage}</div>
+    </template>
+
+    <template lwc:if={isLoading}>
+      <shared-loading-state message="Loading reception queue..."></shared-loading-state>
+    </template>
+    <template lwc:elseif={errorMessage}>
+      <div class="alert alert--error" role="alert">{errorMessage}</div>
+    </template>
+    <template lwc:elseif={isQueueTab}>
+      <template lwc:if={hasQueueRows}>
+        <shared-data-table
+          columns={queueColumns}
+          rows={queueRows}
+          key-field="id"
+          action-label={queueActionLabel}
+          onrowaction={handleCancelVisitPrompt}
+        ></shared-data-table>
+        <shared-pagination
+          page={page}
+          page-size={pageSize}
+          total-count={totalCount}
+          onpagechange={handlePageChange}
+        ></shared-pagination>
+      </template>
+      <template lwc:else>
+        <shared-empty-state
+          title="No visits in queue"
+          description="Checked-in patients for the selected date and department will appear here."
+        ></shared-empty-state>
+      </template>
+    </template>
+    <template lwc:else>
+      <template lwc:if={hasApptRows}>
+        <shared-data-table
+          columns={apptColumns}
+          rows={apptRows}
+          key-field="id"
+          action-label={apptActionLabel}
+          onrowaction={handleAppointmentAction}
+        ></shared-data-table>
+        <shared-pagination
+          page={page}
+          page-size={pageSize}
+          total-count={totalCount}
+          onpagechange={handlePageChange}
+        ></shared-pagination>
+      </template>
+      <template lwc:else>
+        <shared-empty-state
+          title="No appointments found"
+          description="Scheduled appointments for the selected filters will appear here."
+        ></shared-empty-state>
+      </template>
+    </template>
+
+    <!-- Check-In / Appointment Modal -->
+    <shared-modal open={createModalOpen} title={createModalTitle} onclose={closeCreateModal}>
+      <template lwc:if={createModalOpen}>
+        <template lwc:if={modalError}>
+          <div class="alert alert--error" role="alert">{modalError}</div>
+        </template>
+
+        <div class="modal-stack">
+        <div class="field">
+          <div class="field-row-header">
+            <label>1. Find Patient</label>
+            <template lwc:if={canRegisterPatient}>
+              <button type="button" class="link-btn" onclick={toggleQuickRegister}>
+                <template lwc:if={showQuickRegister}>← Back to Search</template>
+                <template lwc:else>+ New Patient</template>
+              </button>
+            </template>
+          </div>
+          <template lwc:if={showSearchPanel}>
+            <shared-search-box
+              value={patientQuery}
+              placeholder="Type MRN, name, or phone (includes inactive)..."
+              label="Search patient for check-in"
+              onsearch={handlePatientSearch}
+            ></shared-search-box>
+          </template>
+        </div>
+
+        <template lwc:if={showQuickRegister}>
+          <div class="quick-reg-box">
+            <h4 class="quick-reg-title">Quick Patient Registration</h4>
+            <div class="form-grid">
+              <div class="field">
+                <label for="qr-name">Legal Name *</label>
+                <input
+                  id="qr-name"
+                  name="legal_name"
+                  type="text"
+                  placeholder="Full legal name"
+                  value={quickPatient.legal_name}
+                  oninput={handleQuickPatientInput}
+                />
+              </div>
+              <div class="field">
+                <label for="qr-gender">Gender</label>
+                <select id="qr-gender" name="gender" onchange={handleQuickPatientInput}>
+                  <template for:each={quickGenderOptions} for:item="opt">
+                    <option key={opt.value} value={opt.value} selected={opt.selected}>{opt.label}</option>
+                  </template>
+                </select>
+              </div>
+              <div class="field">
+                <label for="qr-dob">Date of Birth</label>
+                <input
+                  id="qr-dob"
+                  name="date_of_birth"
+                  type="date"
+                  value={quickPatient.date_of_birth}
+                  oninput={handleQuickPatientInput}
+                />
+              </div>
+              <div class="field">
+                <label for="qr-age">Age {quickAgeRequiredMark}</label>
+                <input
+                  id="qr-age"
+                  name="age"
+                  type="number"
+                  min="0"
+                  max="150"
+                  placeholder="Required if DOB empty"
+                  value={quickPatient.age}
+                  readonly={quickHasDob}
+                  oninput={handleQuickPatientInput}
+                />
+              </div>
+              <div class="field">
+                <label for="qr-phone">Phone</label>
+                <input
+                  id="qr-phone"
+                  name="phone"
+                  type="tel"
+                  placeholder="+91 ..."
+                  value={quickPatient.phone}
+                  oninput={handleQuickPatientInput}
+                />
+              </div>
+            </div>
+            <div class="quick-reg-actions">
+              <button
+                type="button"
+                class="btn btn--primary"
+                disabled={isCreatingPatient}
+                onclick={handleCreateQuickPatient}
+              >
+                <template lwc:if={isCreatingPatient}>Creating...</template>
+                <template lwc:else>Create &amp; Select Patient</template>
+              </button>
+            </div>
+          </div>
+        </template>
+        <template lwc:else>
+          <template lwc:if={hasPatientResults}>
+            <ul class="patient-pick-list">
+              <template for:each={formattedPatientResults} for:item="p">
+                <li key={p.id}>
+                  <button type="button" class="pick-item" data-id={p.id} onclick={selectPatient}>
+                    <div class="pick-item-row">
+                      <span><strong>{p.legal_name}</strong> ({p.mrn}) · {p.phoneDisplay}</span>
+                      <shared-status-pill label={p.statusLabel} tone={p.statusTone}></shared-status-pill>
+                    </div>
+                  </button>
+                </li>
+              </template>
+            </ul>
+          </template>
+          <template lwc:elseif={showNoPatientFound}>
+            <div class="no-match-box">
+              <span>No patients found for "{patientQuery}".</span>
+              <template lwc:if={canRegisterPatient}>
+                <button type="button" class="btn btn--secondary" onclick={openQuickRegisterFromQuery}>
+                  + Create New Patient
+                </button>
+              </template>
+            </div>
+          </template>
+        </template>
+
+        <template lwc:if={selectedPatient}>
+          <shared-patient-banner patient={selectedPatient}></shared-patient-banner>
+          <template lwc:if={isSelectedPatientInactive}>
+            <div class="inactive-banner" role="alert">
+              <span>This patient is currently <strong>Inactive</strong>. Reactivate to book or check in.</span>
+              <button
+                type="button"
+                class="btn btn--secondary"
+                disabled={isReactivating}
+                onclick={handleReactivateSelectedPatient}
+              >
+                <template lwc:if={isReactivating}>Reactivating...</template>
+                <template lwc:else>Reactivate Patient</template>
+              </button>
+            </div>
+          </template>
+        </template>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="rec-dept">2. Department *</label>
+            <select id="rec-dept" name="department" onchange={handleFormField}>
+              <option value="">-- Select Department --</option>
+              <template for:each={modalDeptOptions} for:item="d">
+                <option key={d.value} value={d.value} selected={d.selected}>{d.label}</option>
+              </template>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="rec-doc">3. Doctor (Optional)</label>
+            <select id="rec-doc" name="doctor" onchange={handleFormField}>
+              <option value="">-- Any Available Doctor --</option>
+              <template for:each={modalDoctorOptions} for:item="doc">
+                <option key={doc.value} value={doc.value} selected={doc.selected}>{doc.label}</option>
+              </template>
+            </select>
+          </div>
+
+          <template lwc:if={isAppointmentMode}>
+            <div class="field">
+              <label for="rec-sched">Scheduled Date &amp; Time *</label>
+              <input
+                id="rec-sched"
+                name="scheduled_at"
+                type="datetime-local"
+                value={modalForm.scheduled_at}
+                oninput={handleFormField}
+              />
+            </div>
+            <div class="field">
+              <label for="rec-source">Source</label>
+              <select id="rec-source" name="source" onchange={handleFormField}>
+                <template for:each={sourceOptions} for:item="src">
+                  <option key={src.value} value={src.value} selected={src.selected}>{src.label}</option>
+                </template>
+              </select>
+            </div>
+          </template>
+          <template lwc:else>
+            <div class="field">
+              <label for="rec-vtype">Visit Type</label>
+              <select id="rec-vtype" name="visit_type" onchange={handleFormField}>
+                <template for:each={visitTypeOptions} for:item="vt">
+                  <option key={vt.value} value={vt.value} selected={vt.selected}>{vt.label}</option>
+                </template>
+              </select>
+            </div>
+          </template>
+        </div>
+        </div>
+      </template>
+
+      <div slot="footer" class="modal-actions">
+        <button type="button" class="btn btn--ghost" onclick={closeCreateModal}>Cancel</button>
+        <button type="button" class="btn btn--primary" disabled={isSubmitting} onclick={submitCreateModal}>
+          <template lwc:if={isSubmitting}>Submitting...</template>
+          <template lwc:else>{submitModalLabel}</template>
+        </button>
+      </div>
+    </shared-modal>
+
+    <!-- Cancel Reason Modal -->
+    <shared-modal open={cancelModalOpen} title="Confirm Cancellation" onclose={closeCancelModal}>
+      <div class="field">
+        <label for="cancel-reason">Cancellation Reason *</label>
+        <input
+          id="cancel-reason"
+          type="text"
+          value={cancelReason}
+          placeholder="Provide reason for cancelling..."
+          oninput={handleCancelReasonInput}
+        />
+      </div>
+      <div slot="footer" class="modal-actions">
+        <button type="button" class="btn btn--ghost" onclick={closeCancelModal}>Back</button>
+        <button type="button" class="btn btn--danger" onclick={confirmCancel}>Confirm Cancel</button>
+      </div>
+    </shared-modal>
+  </section>
+</template>

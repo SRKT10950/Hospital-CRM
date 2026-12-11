@@ -1,0 +1,17 @@
+<template>
+  <div class="toast-stack" aria-live="polite">
+    <template for:each={toasts} for:item="t">
+      <div key={t.id} class={t.boxClass} role="alert">
+        <div class="toast-body">
+          <template lwc:if={t.title}>
+            <strong class="toast-title">{t.title}</strong>
+          </template>
+          <span class="toast-msg">{t.message}</span>
+        </div>
+        <button type="button" class="toast-close" data-id={t.id} aria-label="Dismiss" onclick={handleDismiss}>
+          ✕
+        </button>
+      </div>
+    </template>
+  </div>
+</template>

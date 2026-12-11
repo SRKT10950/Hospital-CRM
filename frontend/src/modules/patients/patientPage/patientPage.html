@@ -1,0 +1,351 @@
+<template>
+  <section class="pm-page">
+    <div class="pm-toolbar">
+      <div class="pm-search">
+        <shared-search-box
+          value={searchTerm}
+          placeholder="Search by MRN, legal name, preferred name, or phone..."
+          label="Search patients"
+          onsearch={handleSearch}
+        ></shared-search-box>
+      </div>
+
+      <div class="pm-filters">
+        <label class="sr-only" for="status-filter">Status filter</label>
+        <select id="status-filter" class="status-select" onchange={handleStatusFilterChange}>
+          <option value="true" selected>Active patients</option>
+          <option value="false">Inactive patients</option>
+          <option value="">All patients</option>
+        </select>
+
+        <template lwc:if={canCreate}>
+          <button type="button" class="btn btn--primary" onclick={openCreateModal}>
+            + Register Patient
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <template lwc:if={bannerMessage}>
+      <div class={bannerClass} role="status">{bannerMessage}</div>
+    </template>
+
+    <template lwc:if={isLoading}>
+      <shared-loading-state message="Loading patients..."></shared-loading-state>
+    </template>
+
+    <template lwc:elseif={errorMessage}>
+      <div class="alert alert--error" role="alert">{errorMessage}</div>
+    </template>
+
+    <template lwc:elseif={hasPatients}>
+      <shared-data-table
+        columns={columns}
+        rows={tableRows}
+        key-field="id"
+        action-label="View / Edit"
+        onrowaction={handleViewPatient}
+      ></shared-data-table>
+
+      <shared-pagination
+        page={page}
+        page-size={pageSize}
+        total-count={totalCount}
+        onpagechange={handlePageChange}
+      ></shared-pagination>
+    </template>
+
+    <template lwc:else>
+      <shared-empty-state
+        title="No patients found"
+        description="No patient records match your current search or filter."
+      ></shared-empty-state>
+    </template>
+
+    <!-- Modern Add / Edit Patient Modal -->
+    <shared-modal open={formModalOpen} title={formModalTitle} onclose={closeFormModal}>
+      <template lwc:if={formModalOpen}>
+        <template lwc:if={formError}>
+          <div class="alert alert--error" role="alert">{formError}</div>
+        </template>
+
+        <form class="pm-form" onsubmit={handleFormSubmit} novalidate>
+        <div class="form-section">
+          <h3 class="section-heading">Patient Identity</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label>Medical Record Number (MRN)</label>
+              <div class="readonly-pill">{formMrnDisplay}</div>
+              <span class="field-hint">System-assigned and non-editable.</span>
+            </div>
+
+            <div class="field">
+              <label for="pm-legal-name">Legal Name <span class="req">*</span></label>
+              <input
+                id="pm-legal-name"
+                name="legal_name"
+                type="text"
+                required
+                placeholder="Full legal name"
+                value={form.legal_name}
+                oninput={handleFieldInput}
+              />
+            </div>
+
+            <div class="field">
+              <label for="pm-preferred-name">Preferred Name</label>
+              <input
+                id="pm-preferred-name"
+                name="preferred_name"
+                type="text"
+                placeholder="Preferred / known as"
+                value={form.preferred_name}
+                oninput={handleFieldInput}
+              />
+            </div>
+
+            <div class="field">
+              <label for="pm-gender">Gender</label>
+              <select id="pm-gender" name="gender" onchange={handleFieldInput}>
+                <template for:each={genderOptions} for:item="opt">
+                  <option key={opt.value} value={opt.value} selected={opt.selected}>
+                    {opt.label}
+                  </option>
+                </template>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="pm-dob">Date of Birth</label>
+              <input
+                id="pm-dob"
+                name="date_of_birth"
+                type="date"
+                value={form.date_of_birth}
+                oninput={handleFieldInput}
+              />
+            </div>
+
+            <div class="field">
+              <label for="pm-age">
+                Age
+                <template lwc:if={isAgeRequired}>
+                  <span class="req">*</span>
+                </template>
+              </label>
+              <input
+                id="pm-age"
+                name="age"
+                type="number"
+                min="0"
+                max="150"
+                placeholder="Years"
+                value={form.age}
+                readonly={hasDob}
+                oninput={handleFieldInput}
+              />
+              <span class="field-hint">{ageHint}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3 class="section-heading">Contact &amp; Address</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="pm-phone">Phone Number</label>
+              <input
+                id="pm-phone"
+                name="phone"
+                type="tel"
+                placeholder="+91 98765 43210"
+                value={form.phone}
+                oninput={handleFieldInput}
+              />
+            </div>
+
+            <div class="field">
+              <label for="pm-email">Email Address</label>
+              <input
+                id="pm-email"
+                name="email"
+                type="email"
+                placeholder="patient@example.org"
+                value={form.email}
+                oninput={handleFieldInput}
+              />
+            </div>
+
+            <div class="field field--full">
+              <label for="pm-address">Street Address</label>
+              <input
+                id="pm-address"
+                name="address_line"
+                type="text"
+                placeholder="House / flat, street, locality"
+                value={form.address_line}
+                oninput={handleFieldInput}
+              />
+            </div>
+
+            <div class="field">
+              <label for="pm-city">City</label>
+              <input id="pm-city" name="city" type="text" value={form.city} oninput={handleFieldInput} />
+            </div>
+
+            <div class="field">
+              <label for="pm-state">State</label>
+              <input id="pm-state" name="state" type="text" value={form.state} oninput={handleFieldInput} />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3 class="section-heading">Portal Credentials &amp; Visit Status</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="pm-password">Portal Password</label>
+              <input
+                id="pm-password"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                placeholder={passwordPlaceholder}
+                value={form.password}
+                oninput={handleFieldInput}
+              />
+              <span class="field-hint">Stored securely hashed (minimum 8 characters).</span>
+            </div>
+
+            <div class="field">
+              <label>Last Visit Date</label>
+              <div class="readonly-pill">{formLastVisitDisplay}</div>
+              <span class="field-hint">
+                Auto-updated from OPD/IPD. Inactive if no visit for 2 years (configurable in System Settings).
+              </span>
+            </div>
+          </div>
+        </div>
+        </form>
+      </template>
+
+      <div slot="footer" class="modal-actions">
+        <button type="button" class="btn btn--ghost" onclick={closeFormModal}>
+          Cancel
+        </button>
+        <button type="button" class="btn btn--primary" disabled={isSaving} onclick={handleFormSubmit}>
+          <template lwc:if={isSaving}>Saving...</template>
+          <template lwc:else>{saveButtonLabel}</template>
+        </button>
+      </div>
+    </shared-modal>
+
+    <!-- Patient Detail & Duplicate Review Modal -->
+    <shared-modal open={detailModalOpen} title="Patient Master Record" onclose={closeDetailModal}>
+      <template lwc:if={selectedPatient}>
+        <div class="detail-header">
+          <div>
+            <h3 class="detail-name">{selectedPatient.legal_name}</h3>
+            <p class="detail-mrn">MRN: {selectedPatient.mrn}</p>
+          </div>
+          <shared-status-pill label={selectedStatusLabel} tone={selectedStatusTone}></shared-status-pill>
+        </div>
+
+        <template lwc:if={selectedPatient.is_stale_for_inactivity}>
+          <div class="alert alert--warning" role="status">
+            No visit recorded in the last {selectedPatient.inactivity_threshold_years} years — eligible for automatic inactivity per System Settings.
+          </div>
+        </template>
+
+        <dl class="detail-grid">
+          <div><dt>Preferred Name</dt><dd>{selectedPreferredName}</dd></div>
+          <div><dt>Date of Birth</dt><dd>{selectedDob}</dd></div>
+          <div><dt>Age</dt><dd>{selectedAge}</dd></div>
+          <div><dt>Gender</dt><dd>{selectedGender}</dd></div>
+          <div><dt>Phone</dt><dd>{selectedPhone}</dd></div>
+          <div><dt>Email</dt><dd>{selectedEmail}</dd></div>
+          <div><dt>Last Visit Date</dt><dd>{selectedLastVisit}</dd></div>
+          <div><dt>Portal Password</dt><dd>{selectedPasswordStatus}</dd></div>
+          <div><dt>City / State</dt><dd>{selectedCityState}</dd></div>
+          <div><dt>Address</dt><dd>{selectedAddress}</dd></div>
+        </dl>
+
+        <div class="dup-section">
+          <div class="dup-header">
+            <h4>Duplicate Candidates</h4>
+            <button type="button" class="btn btn--secondary" onclick={handleCheckDuplicates}>
+              Check Duplicates
+            </button>
+          </div>
+
+          <template lwc:if={duplicatesLoading}>
+            <shared-loading-state message="Checking potential duplicates..."></shared-loading-state>
+          </template>
+          <template lwc:elseif={hasDuplicates}>
+            <ul class="dup-list">
+              <template for:each={duplicateCandidates} for:item="cand">
+                <li key={cand.id} class="dup-item">
+                  <div>
+                    <strong>{cand.legal_name}</strong> ({cand.mrn}) · {cand.phone}
+                    <div class="muted-sub">Matched on: {cand.reasonsText}</div>
+                  </div>
+                  <template lwc:if={canMerge}>
+                    <button
+                      type="button"
+                      class="btn btn--secondary"
+                      data-id={cand.id}
+                      onclick={openMergeConfirm}
+                    >
+                      Merge into This
+                    </button>
+                  </template>
+                </li>
+              </template>
+            </ul>
+          </template>
+          <template lwc:elseif={duplicatesChecked}>
+            <p class="muted-sub">No duplicate candidates found.</p>
+          </template>
+        </div>
+
+        <template lwc:if={mergeTargetId}>
+          <div class="merge-box">
+            <label for="merge-reason">Merge Approval Reason <span class="req">*</span></label>
+            <input
+              id="merge-reason"
+              type="text"
+              value={mergeReason}
+              placeholder="Document reason for merging duplicate record..."
+              oninput={handleMergeReasonInput}
+            />
+            <div class="merge-actions">
+              <button type="button" class="btn btn--ghost" onclick={cancelMerge}>
+                Cancel Merge
+              </button>
+              <button type="button" class="btn btn--primary" disabled={isMerging} onclick={confirmMerge}>
+                <template lwc:if={isMerging}>Merging...</template>
+                <template lwc:else>Confirm Approved Merge</template>
+              </button>
+            </div>
+          </div>
+        </template>
+      </template>
+
+      <div slot="footer" class="modal-actions">
+        <template lwc:if={canDeactivateSelected}>
+          <button type="button" class="btn btn--danger" onclick={handleDeactivate}>
+            Deactivate
+          </button>
+        </template>
+        <template lwc:if={canEditSelected}>
+          <button type="button" class="btn btn--primary" onclick={openEditFromDetail}>
+            Edit Patient
+          </button>
+        </template>
+        <button type="button" class="btn btn--ghost" onclick={closeDetailModal}>
+          Close
+        </button>
+      </div>
+    </shared-modal>
+  </section>
+</template>

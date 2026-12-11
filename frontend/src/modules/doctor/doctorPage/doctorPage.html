@@ -1,0 +1,163 @@
+<template>
+  <section class="doc-page">
+    <template lwc:if={bannerMessage}>
+      <div class={bannerClass} role="status">{bannerMessage}</div>
+    </template>
+
+    <template lwc:if={patientSummary}>
+      <div class="doc-toolbar">
+        <button type="button" class="btn btn--secondary" onclick={backToDashboard}>
+          ← Back to Doctor Queue
+        </button>
+        <template lwc:if={activeEncounter}>
+          <shared-status-pill label={encounterStatusLabel} tone={encounterStatusTone}></shared-status-pill>
+        </template>
+      </div>
+
+      <shared-patient-banner patient={patientSummary.patient}></shared-patient-banner>
+
+      <div class="doc-grid">
+        <template lwc:if={activeEncounter}>
+          <div class="card">
+            <h3 class="card-title">Current Encounter Documentation</h3>
+            <div class="form-stack">
+              <div class="field">
+                <label for="doc-cc">Chief Complaint</label>
+                <textarea
+                  id="doc-cc"
+                  name="chief_complaint"
+                  rows="2"
+                  readonly={isEncounterFinalized}
+                  oninput={handleDocInput}
+                >{docForm.chief_complaint}</textarea>
+              </div>
+              <div class="field">
+                <label for="doc-notes">Clinical Notes</label>
+                <textarea
+                  id="doc-notes"
+                  name="clinical_notes"
+                  rows="4"
+                  readonly={isEncounterFinalized}
+                  oninput={handleDocInput}
+                >{docForm.clinical_notes}</textarea>
+              </div>
+              <div class="field">
+                <label for="doc-diag">Diagnosis Summary</label>
+                <textarea
+                  id="doc-diag"
+                  name="diagnosis_summary"
+                  rows="2"
+                  readonly={isEncounterFinalized}
+                  oninput={handleDocInput}
+                >{docForm.diagnosis_summary}</textarea>
+              </div>
+              <div class="field">
+                <label for="doc-fplan">Follow-Up Plan</label>
+                <input
+                  id="doc-fplan"
+                  name="follow_up_plan"
+                  type="text"
+                  value={docForm.follow_up_plan}
+                  readonly={isEncounterFinalized}
+                  oninput={handleDocInput}
+                />
+              </div>
+              <template lwc:if={canEditEncounter}>
+                <div class="right-actions">
+                  <button type="button" class="btn btn--secondary" onclick={saveEncounterDraft}>
+                    Save Draft
+                  </button>
+                  <button type="button" class="btn btn--primary" onclick={finalizeCurrentEncounter}>
+                    Finalize
+                  </button>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <div class="card">
+          <h3 class="card-title">Authorized Patient Chart Summary</h3>
+          <template lwc:if={hasRecentEncounters}>
+            <ul class="chart-list">
+              <template for:each={patientSummary.recent_encounters} for:item="enc">
+                <li key={enc.id} class="chart-item">
+                  <div class="chart-top">
+                    <strong>{enc.visit_date} · {enc.department_name}</strong>
+                    <shared-status-pill label={enc.status} tone="neutral"></shared-status-pill>
+                  </div>
+                  <p class="chart-line"><strong>Complaint:</strong> {enc.chief_complaint}</p>
+                  <p class="chart-line"><strong>Diagnosis:</strong> {enc.diagnosis_summary}</p>
+                </li>
+              </template>
+            </ul>
+          </template>
+          <template lwc:else>
+            <p class="muted">No prior encounters recorded.</p>
+          </template>
+        </div>
+      </div>
+    </template>
+    <template lwc:else>
+      <div class="summary-grid">
+        <div class="summary-card">
+          <span class="summary-label">Waiting</span>
+          <strong class="summary-val">{dashboard.waiting}</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">In Consultation</span>
+          <strong class="summary-val">{dashboard.in_consultation}</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">Completed Today</span>
+          <strong class="summary-val">{dashboard.completed_today}</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">Scheduled Appts</span>
+          <strong class="summary-val">{dashboard.scheduled_appointments}</strong>
+        </div>
+        <div class="summary-card">
+          <span class="summary-label">Follow-Ups Due</span>
+          <strong class="summary-val">{dashboard.follow_ups_due}</strong>
+        </div>
+      </div>
+
+      <div class="doc-toolbar">
+        <div class="tab-group">
+          <button type="button" class={queueTabClass} onclick={showQueueTab}>Assigned Queue</button>
+          <button type="button" class={apptTabClass} onclick={showApptTab}>Schedule</button>
+          <button type="button" class={fuTabClass} onclick={showFollowUpTab}>Follow-Up Tasks</button>
+        </div>
+        <input type="date" aria-label="Doctor portal date" value={filterDate} onchange={handleDateChange} />
+      </div>
+
+      <template lwc:if={isLoading}>
+        <shared-loading-state message="Loading doctor workspace..."></shared-loading-state>
+      </template>
+      <template lwc:elseif={errorMessage}>
+        <div class="alert alert--error" role="alert">{errorMessage}</div>
+      </template>
+      <template lwc:elseif={hasRows}>
+        <shared-data-table
+          columns={activeColumns}
+          rows={rows}
+          key-field="id"
+          action-label={activeActionLabel}
+          onrowaction={handleRowAction}
+        ></shared-data-table>
+        <shared-pagination
+          page={page}
+          page-size={pageSize}
+          total-count={totalCount}
+          onpagechange={handlePageChange}
+        ></shared-pagination>
+      </template>
+      <template lwc:else>
+        <shared-empty-state
+          title="No assigned records"
+          description="Only patients and encounters assigned to you or an active delegation appear here."
+        ></shared-empty-state>
+      </template>
+    </template>
+  </section>
+</template>

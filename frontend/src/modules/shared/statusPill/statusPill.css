@@ -1,0 +1,28 @@
+.pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.pill--neutral {
+  background: var(--color-brand-100, #e8f2f7);
+  color: var(--color-brand-700, #174b68);
+}
+
+.pill--success {
+  background: #e6f4ec;
+  color: var(--color-success, #18794e);
+}
+
+.pill--warning {
+  background: #fef5e7;
+  color: var(--color-warning, #946200);
+}
+
+.pill--danger {
+  background: #fdecec;
+  color: var(--color-danger, #b42318);
+}

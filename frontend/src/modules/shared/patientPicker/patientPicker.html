@@ -1,0 +1,37 @@
+<template>
+  <div class="picker-wrap">
+    <label class="picker-label" for="patient-picker-input">{label}</label>
+    <div class="picker-input-row">
+      <input
+        id="patient-picker-input"
+        type="search"
+        class="picker-input"
+        placeholder={placeholder}
+        autocomplete="off"
+        value={searchText}
+        oninput={handleInput}
+      />
+      <template lwc:if={hasSelection}>
+        <button type="button" class="picker-clear" aria-label="Clear selected patient" onclick={handleClear}>
+          ✕
+        </button>
+      </template>
+    </div>
+    <template lwc:if={showDropdown}>
+      <ul class="picker-dropdown" role="listbox">
+        <template for:each={results} for:item="p">
+          <li
+            key={p.id}
+            class="picker-option"
+            role="option"
+            data-id={p.id}
+            onclick={handleSelectItem}
+          >
+            <span class="picker-name">{p.legal_name}</span>
+            <span class="picker-meta">{p.mrn} · {p.phone}</span>
+          </li>
+        </template>
+      </ul>
+    </template>
+  </div>
+</template>

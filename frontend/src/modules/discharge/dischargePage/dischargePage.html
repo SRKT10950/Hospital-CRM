@@ -1,0 +1,330 @@
+<template>
+  <section class="discharge-page">
+    <template lwc:if={isListView}>
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <input
+            type="search"
+            class="input"
+            placeholder="Search admission #, patient, MRN..."
+            value={search}
+            oninput={handleSearchInput}
+          />
+          <select class="input" onchange={handleStatusFilterChange}>
+            <option value="">All Statuses</option>
+            <option value="planned">Planned</option>
+            <option value="ready">Ready</option>
+            <option value="completed">Completed</option>
+          </select>
+        </div>
+        <template lwc:if={canManage}>
+          <button type="button" class="btn btn--primary" onclick={openPlanModal}>
+            + Plan Discharge
+          </button>
+        </template>
+      </div>
+
+      <template lwc:if={isLoading}>
+        <shared-loading-state message="Loading discharges..."></shared-loading-state>
+      </template>
+      <template lwc:else>
+        <div class="card table-wrap">
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>Admission #</th>
+                <th>Patient</th>
+                <th>Clinical</th>
+                <th>Financial</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={formattedDischarges} for:item="d">
+                <tr key={d.id}>
+                  <td><strong>{d.admission_number}</strong></td>
+                  <td>{d.patient_name} <span class="muted">({d.patient_mrn})</span></td>
+                  <td>{d.clinicalLabel}</td>
+                  <td>{d.financialLabel}</td>
+                  <td><shared-status-pill label={d.statusLabel} tone={d.statusTone}></shared-status-pill></td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      data-id={d.id}
+                      onclick={openDischargeDetail}
+                    >
+                      Open
+                    </button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
+    </template>
+
+    <template lwc:elseif={isDetailView}>
+      <div class="workspace-header">
+        <div class="workspace-title-group">
+          <button type="button" class="btn btn--secondary" onclick={backToList}>
+            ← Back to Discharges
+          </button>
+          <h2 class="workspace-title">{activeDischarge.admission_number} — {activeDischarge.patient_name}</h2>
+          <shared-status-pill label={activeStatusLabel} tone={activeStatusTone}></shared-status-pill>
+        </div>
+        <div class="workspace-actions">
+          <template lwc:if={isCompleted}>
+            <template lwc:if={canManage}>
+              <button type="button" class="btn btn--secondary" onclick={openAmendModal}>
+                + Amend Summary
+              </button>
+            </template>
+          </template>
+          <template lwc:else>
+            <template lwc:if={canManage}>
+              <button type="button" class="btn btn--secondary" disabled={isSaving} onclick={savePlan}>
+                Save Checklist &amp; Summary
+              </button>
+            </template>
+            <template lwc:if={canAuthorize}>
+              <button
+                type="button"
+                class="btn btn--primary"
+                disabled={isSaving}
+                onclick={openCompleteModal}
+              >
+                Authorize &amp; Complete Discharge
+              </button>
+            </template>
+          </template>
+        </div>
+      </div>
+
+      <div class="detail-grid">
+        <div class="card">
+          <h3 class="card-title">Clinical Discharge Summary</h3>
+          <div class="form-stack">
+            <div class="field">
+              <label for="dis-summary">Discharge Summary</label>
+              <textarea
+                id="dis-summary"
+                rows="4"
+                class="input"
+                data-field="summary"
+                readonly={isReadOnly}
+                oninput={handleFieldInput}
+              >{summary}</textarea>
+              <template lwc:if={fieldErrors.summary}>
+                <span class="field-error">{fieldErrors.summary}</span>
+              </template>
+            </div>
+            <div class="field">
+              <label for="dis-instr">Patient Instructions</label>
+              <textarea
+                id="dis-instr"
+                rows="3"
+                class="input"
+                data-field="instructions"
+                readonly={isReadOnly}
+                oninput={handleFieldInput}
+              >{instructions}</textarea>
+              <template lwc:if={fieldErrors.instructions}>
+                <span class="field-error">{fieldErrors.instructions}</span>
+              </template>
+            </div>
+            <div class="field">
+              <label for="dis-followup">Follow-Up Plan</label>
+              <textarea
+                id="dis-followup"
+                rows="2"
+                class="input"
+                data-field="followUpPlan"
+                readonly={isReadOnly}
+                oninput={handleFieldInput}
+              >{followUpPlan}</textarea>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Clearances &amp; Financial Review</h3>
+          <div class="checklist">
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={clinicalCleared}
+                disabled={isReadOnly}
+                data-field="clinicalCleared"
+                onchange={handleCheckboxChange}
+              />
+              <span>Clinical Clearance Signed</span>
+            </label>
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={pharmacyCleared}
+                disabled={isReadOnly}
+                data-field="pharmacyCleared"
+                onchange={handleCheckboxChange}
+              />
+              <span>Pharmacy / Medication Clearance</span>
+            </label>
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={financialCleared}
+                disabled={isReadOnly}
+                data-field="financialCleared"
+                onchange={handleCheckboxChange}
+              />
+              <span>Financial Clearance</span>
+            </label>
+            <label class="check-row">
+              <input
+                type="checkbox"
+                checked={requireFinancialClearance}
+                disabled={isReadOnly}
+                data-field="requireFinancialClearance"
+                onchange={handleCheckboxChange}
+              />
+              <span>Policy: Require Financial Settlement</span>
+            </label>
+          </div>
+
+          <div class="fin-box">
+            <p><strong>Unbilled IPD Charges:</strong> {finSummary.unbilled_charges_count} ({finSummary.unbilled_charges_total})</p>
+            <p><strong>Draft IPD Invoices:</strong> {finSummary.draft_invoices_count}</p>
+            <p><strong>IPD Outstanding Balance:</strong> {finSummary.ipd_outstanding_balance}</p>
+            <template lwc:if={hasUnbilledCharges}>
+              <template lwc:if={canManage}>
+                <button
+                  type="button"
+                  class="btn btn--secondary btn--sm"
+                  disabled={isSaving}
+                  onclick={handleGenerateFinalInvoice}
+                >
+                  Generate Final IPD Invoice
+                </button>
+              </template>
+            </template>
+          </div>
+        </div>
+      </div>
+
+      <template lwc:if={hasAmendments}>
+        <div class="card">
+          <h3 class="card-title">Amendment History</h3>
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>Version</th>
+                <th>Reason</th>
+                <th>Author</th>
+                <th>Summary Snapshot</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={activeDischarge.amendments} for:item="am">
+                <tr key={am.id}>
+                  <td>v{am.version_number}</td>
+                  <td>{am.reason}</td>
+                  <td>{am.author_name}</td>
+                  <td>{am.summary}</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
+    </template>
+
+    <template lwc:if={showPlanModal}>
+      <shared-modal open={showPlanModal} title="Plan Inpatient Discharge" onclose={closePlanModal}>
+        <div class="form-stack">
+          <div class="field">
+            <label for="dis-adm-select">Active Admission</label>
+            <select id="dis-adm-select" class="input" onchange={handlePlanAdmissionChange}>
+              <template for:each={activeAdmissions} for:item="adm">
+                <option key={adm.id} value={adm.id}>
+                  {adm.admission_number} — {adm.patient_name} ({adm.patient_mrn})
+                </option>
+              </template>
+            </select>
+          </div>
+          <label class="check-row">
+            <input type="checkbox" checked={planRequireFinancial} onchange={handlePlanFinChange} />
+            <span>Require financial settlement before discharge completion</span>
+          </label>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closePlanModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitPlanModal}>
+            Create Discharge Plan
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showCompleteModal}>
+      <shared-modal open={showCompleteModal} title="Confirm Discharge &amp; Bed Release" onclose={closeCompleteModal}>
+        <p>
+          Completing discharge for <strong>{activeDischarge.patient_name}</strong> will permanently finalize
+          the discharge summary and release the assigned bed atomically.
+        </p>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeCompleteModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={confirmCompleteDischarge}>
+            Confirm &amp; Release Bed
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showAmendModal}>
+      <shared-modal open={showAmendModal} title="Amend Completed Discharge" onclose={closeAmendModal}>
+        <div class="form-stack">
+          <div class="field">
+            <label for="am-summary">Updated Summary</label>
+            <textarea
+              id="am-summary"
+              rows="3"
+              class="input"
+              data-field="amendSummary"
+              oninput={handleFieldInput}
+            >{amendSummary}</textarea>
+          </div>
+          <div class="field">
+            <label for="am-instr">Updated Instructions</label>
+            <textarea
+              id="am-instr"
+              rows="2"
+              class="input"
+              data-field="amendInstructions"
+              oninput={handleFieldInput}
+            >{amendInstructions}</textarea>
+          </div>
+          <div class="field">
+            <label for="am-reason">Reason for Amendment</label>
+            <input
+              id="am-reason"
+              type="text"
+              class="input"
+              data-field="amendReason"
+              value={amendReason}
+              oninput={handleFieldInput}
+            />
+          </div>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeAmendModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={confirmAmend}>
+            Save Amendment
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+  </section>
+</template>

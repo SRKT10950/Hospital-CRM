@@ -1,0 +1,344 @@
+<template>
+  <section class="ipd-page">
+    <template lwc:if={isCensusView}>
+      <div class="card">
+        <h3 class="card-title">Ward &amp; Bed Availability</h3>
+        <div class="ward-grid">
+          <template for:each={wards} for:item="ward">
+            <div key={ward.id} class="ward-card">
+              <div class="ward-header">
+                <strong>{ward.name}</strong>
+                <span class="muted">{ward.available_count} / {ward.total_count} available</span>
+              </div>
+              <div class="bed-chips">
+                <template for:each={ward.beds} for:item="bed">
+                  <span key={bed.id} class="bed-chip" data-status={bed.status}>
+                    {bed.bed_number} ({bed.status})
+                  </span>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <input
+            type="search"
+            class="input"
+            placeholder="Search admission #, patient, MRN..."
+            value={search}
+            oninput={handleSearchInput}
+          />
+          <select class="input" onchange={handleStatusFilterChange}>
+            <option value="">All Statuses</option>
+            <option value="requested">Requested</option>
+            <option value="admitted">Admitted</option>
+            <option value="discharge_ready">Discharge Ready</option>
+            <option value="discharged">Discharged</option>
+          </select>
+        </div>
+        <template lwc:if={canManage}>
+          <button type="button" class="btn btn--primary" onclick={openAdmitModal}>
+            + New Admission
+          </button>
+        </template>
+      </div>
+
+      <template lwc:if={isLoading}>
+        <shared-loading-state message="Loading inpatient census..."></shared-loading-state>
+      </template>
+      <template lwc:else>
+        <div class="card table-wrap">
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>Admission #</th>
+                <th>Patient</th>
+                <th>Doctor</th>
+                <th>Current Bed</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={formattedAdmissions} for:item="adm">
+                <tr key={adm.id}>
+                  <td><strong>{adm.admission_number}</strong></td>
+                  <td>{adm.patient_name} <span class="muted">({adm.patient_mrn})</span></td>
+                  <td>{adm.doctor_name}</td>
+                  <td>{adm.bedLabel}</td>
+                  <td><shared-status-pill label={adm.statusLabel} tone={adm.statusTone}></shared-status-pill></td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      data-id={adm.id}
+                      onclick={openAdmissionDetail}
+                    >
+                      Manage Stay
+                    </button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
+    </template>
+
+    <template lwc:elseif={isDetailView}>
+      <div class="workspace-header">
+        <div class="workspace-title-group">
+          <button type="button" class="btn btn--secondary" onclick={backToCensus}>
+            ← Back to Census
+          </button>
+          <h2 class="workspace-title">{activeAdmission.admission_number}</h2>
+          <shared-status-pill label={activeStatusLabel} tone={activeStatusTone}></shared-status-pill>
+        </div>
+        <div class="workspace-actions">
+          <template lwc:if={canConfirmBed}>
+            <button type="button" class="btn btn--primary" onclick={openConfirmModal}>
+              Assign Bed &amp; Admit
+            </button>
+          </template>
+          <template lwc:if={canTransferOrCharge}>
+            <button type="button" class="btn btn--secondary" onclick={openTransferModal}>
+              Transfer Bed
+            </button>
+            <button type="button" class="btn btn--secondary" onclick={openChargeModal}>
+              + Capture Charge
+            </button>
+          </template>
+          <template lwc:if={canMarkDischargeReady}>
+            <button type="button" class="btn btn--primary" disabled={isSaving} onclick={handleDischargeReady}>
+              Mark Discharge Ready
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <div class="card stay-summary">
+        <div><strong>Patient:</strong> {activeAdmission.patient_name} ({activeAdmission.patient_mrn})</div>
+        <div><strong>Doctor:</strong> {activeAdmission.doctor_name}</div>
+        <div><strong>Current Bed:</strong> {activeBedDisplay}</div>
+        <div><strong>Captured Charges:</strong> {totalCapturedCharges}</div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Daily Charges</h3>
+        <table class="crm-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Service</th>
+              <th class="num">Qty</th>
+              <th class="num">Unit Price</th>
+              <th class="num">Total</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={activeAdmission.daily_charges} for:item="chg">
+              <tr key={chg.id}>
+                <td>{chg.service_date}</td>
+                <td>{chg.service_name}</td>
+                <td class="num">{chg.quantity}</td>
+                <td class="num">{chg.unit_price_snapshot}</td>
+                <td class="num"><strong>{chg.line_total}</strong></td>
+                <td>{chg.status}</td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Bed Transfer History</h3>
+        <table class="crm-table">
+          <thead>
+            <tr>
+              <th>From Bed</th>
+              <th>To Bed</th>
+              <th>Reason</th>
+              <th>By</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={activeAdmission.transfers} for:item="tr">
+              <tr key={tr.id}>
+                <td>{tr.from_bed_label}</td>
+                <td>{tr.to_bed_label}</td>
+                <td>{tr.reason}</td>
+                <td>{tr.actor_name}</td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <template lwc:if={showAdmitModal}>
+      <shared-modal open={showAdmitModal} title="New IPD Admission" onclose={closeAdmitModal}>
+        <div class="form-stack">
+          <div class="field">
+            <shared-patient-picker
+              label="Patient"
+              placeholder="Search patient by name or MRN..."
+              onselect={handlePatientSelect}
+            ></shared-patient-picker>
+          </div>
+          <div class="field">
+            <label for="ipd-doc-select">Admitting Doctor</label>
+            <select id="ipd-doc-select" class="input" data-field="admitDoctorId" onchange={handleAdmitField}>
+              <option value="">-- Optional --</option>
+              <template for:each={doctors} for:item="doc">
+                <option key={doc.id} value={doc.id}>{doc.full_name}</option>
+              </template>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ipd-source">Admission Source</label>
+            <select id="ipd-source" class="input" data-field="admitSource" onchange={handleAdmitField}>
+              <option value="direct">Direct Admission</option>
+              <option value="opd">OPD Referral</option>
+              <option value="emergency">Emergency</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ipd-bed-select">Assign Bed Now (Optional)</label>
+            <select id="ipd-bed-select" class="input" data-field="admitBedId" onchange={handleAdmitField}>
+              <option value="">-- Request Only (Assign Later) --</option>
+              <template for:each={availableBeds} for:item="b">
+                <option key={b.id} value={b.id}>{b.label}</option>
+              </template>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ipd-reason">Reason for Admission</label>
+            <textarea
+              id="ipd-reason"
+              rows="2"
+              class="input"
+              data-field="admitReason"
+              oninput={handleAdmitField}
+            >{admitReason}</textarea>
+          </div>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeAdmitModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitAdmitModal}>
+            Create Admission
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showConfirmModal}>
+      <shared-modal open={showConfirmModal} title="Assign Bed &amp; Confirm Admission" onclose={closeConfirmModal}>
+        <div class="field">
+          <label for="ipd-confirm-bed">Available Bed</label>
+          <select id="ipd-confirm-bed" class="input" onchange={handleConfirmBedChange}>
+            <template for:each={availableBeds} for:item="b">
+              <option key={b.id} value={b.id}>{b.label}</option>
+            </template>
+          </select>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeConfirmModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitConfirmBed}>
+            Confirm Admission
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showTransferModal}>
+      <shared-modal open={showTransferModal} title="Transfer Bed" onclose={closeTransferModal}>
+        <div class="form-stack">
+          <div class="field">
+            <label for="ipd-tr-bed">Target Available Bed</label>
+            <select id="ipd-tr-bed" class="input" data-field="transferBedId" onchange={handleTransferField}>
+              <template for:each={availableBeds} for:item="b">
+                <option key={b.id} value={b.id}>{b.label}</option>
+              </template>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ipd-tr-reason">Reason</label>
+            <textarea
+              id="ipd-tr-reason"
+              rows="2"
+              class="input"
+              data-field="transferReason"
+              oninput={handleTransferField}
+            >{transferReason}</textarea>
+          </div>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeTransferModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitTransfer}>
+            Confirm Transfer
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showChargeModal}>
+      <shared-modal open={showChargeModal} title="Capture Daily Charge" onclose={closeChargeModal}>
+        <div class="form-stack">
+          <div class="field">
+            <label for="ipd-chg-svc">Service</label>
+            <select id="ipd-chg-svc" class="input" data-field="chargeServiceId" onchange={handleChargeField}>
+              <template for:each={services} for:item="svc">
+                <option key={svc.id} value={svc.id}>{svc.code} - {svc.name} ({svc.base_fee})</option>
+              </template>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ipd-chg-date">Service Date</label>
+            <input
+              id="ipd-chg-date"
+              type="date"
+              class="input"
+              data-field="chargeDate"
+              value={chargeDate}
+              oninput={handleChargeField}
+            />
+          </div>
+          <div class="field">
+            <label for="ipd-chg-qty">Quantity</label>
+            <input
+              id="ipd-chg-qty"
+              type="number"
+              step="0.01"
+              min="0.01"
+              class="input"
+              data-field="chargeQuantity"
+              value={chargeQuantity}
+              oninput={handleChargeField}
+            />
+          </div>
+          <div class="field">
+            <label for="ipd-chg-notes">Notes</label>
+            <input
+              id="ipd-chg-notes"
+              type="text"
+              class="input"
+              data-field="chargeNotes"
+              value={chargeNotes}
+              oninput={handleChargeField}
+            />
+          </div>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeChargeModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitCharge}>
+            Capture Charge
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+  </section>
+</template>

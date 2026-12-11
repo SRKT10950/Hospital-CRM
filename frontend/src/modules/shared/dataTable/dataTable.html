@@ -1,0 +1,37 @@
+<template>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <template for:each={columns} for:item="col">
+            <th key={col.fieldName} scope="col">{col.label}</th>
+          </template>
+          <template lwc:if={hasAction}>
+            <th scope="col">Actions</th>
+          </template>
+        </tr>
+      </thead>
+      <tbody>
+        <template for:each={formattedRows} for:item="row">
+          <tr key={row.key}>
+            <template for:each={row.cells} for:item="cell">
+              <td key={cell.key}>{cell.value}</td>
+            </template>
+            <template lwc:if={hasAction}>
+              <td>
+                <button
+                  type="button"
+                  class="row-action-btn"
+                  data-id={row.key}
+                  onclick={handleRowAction}
+                >
+                  {actionLabel}
+                </button>
+              </td>
+            </template>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+  </div>
+</template>

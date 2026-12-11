@@ -1,0 +1,64 @@
+{
+  "tasks": {
+    "FND-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T07:36:13.914929+00:00"
+    },
+    "PAT-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T08:29:43.206229+00:00"
+    },
+    "SET-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T08:49:34.719345+00:00"
+    },
+    "REC-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T09:43:39.554088+00:00"
+    },
+    "OPD-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T10:25:29.072966+00:00"
+    },
+    "DOC-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T11:15:41.221223+00:00"
+    },
+    "INV-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T11:42:16.339364+00:00"
+    },
+    "BIL-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T12:10:17.708835+00:00"
+    },
+    "IPD-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T12:41:36.622176+00:00"
+    },
+    "DIS-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T12:44:29.888719+00:00"
+    },
+    "PR-001": {
+      "status": "done",
+      "evidence": "Backend checks passed, frontend build passed",
+      "updated_at": "2026-12-11T15:37:23.199009+00:00"
+    },
+    "QA-001": {
+      "status": "done",
+      "evidence": "44 backend tests, 17 frontend tests, migration/system checks, ruff, rollup build, and ops/release docs complete",
+      "updated_at": "2026-12-11T15:40:48.912475+00:00"
+    }
+  }
+}

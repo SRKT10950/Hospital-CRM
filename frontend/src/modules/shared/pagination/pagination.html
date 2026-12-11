@@ -1,0 +1,14 @@
+<template>
+  <nav class="pager" aria-label="Pagination">
+    <span class="pager-info">{summaryText}</span>
+    <div class="pager-controls">
+      <button type="button" class="pager-btn" disabled={isFirstPage} onclick={handlePrev}>
+        Previous
+      </button>
+      <span class="pager-page">Page {page} of {totalPages}</span>
+      <button type="button" class="pager-btn" disabled={isLastPage} onclick={handleNext}>
+        Next
+      </button>
+    </div>
+  </nav>
+</template>

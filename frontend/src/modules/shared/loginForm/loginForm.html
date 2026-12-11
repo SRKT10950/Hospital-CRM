@@ -1,0 +1,52 @@
+<template>
+  <main class="login-page">
+    <section class="login-card" aria-labelledby="login-heading">
+      <header class="login-header">
+        <p class="login-brand">Healthcare CRM</p>
+        <h1 id="login-heading" class="login-title">Staff Sign In</h1>
+        <p class="login-subtitle">Sign in with your hospital staff credentials.</p>
+      </header>
+
+      <template lwc:if={displayError}>
+        <div class="error-banner" role="alert">
+          {displayError}
+        </div>
+      </template>
+
+      <form class="login-form" onsubmit={handleSubmit} novalidate>
+        <div class="field">
+          <label for="username">Username</label>
+          <input
+            id="username"
+            name="username"
+            type="text"
+            autocomplete="username"
+            required
+            value={username}
+            disabled={isSubmitting}
+            oninput={handleUsernameInput}
+          />
+        </div>
+
+        <div class="field">
+          <label for="password">Password</label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            autocomplete="current-password"
+            required
+            value={password}
+            disabled={isSubmitting}
+            oninput={handlePasswordInput}
+          />
+        </div>
+
+        <button type="submit" class="submit-btn" disabled={isSubmitting}>
+          <template lwc:if={isSubmitting}>Signing in...</template>
+          <template lwc:else>Sign In</template>
+        </button>
+      </form>
+    </section>
+  </main>
+</template>

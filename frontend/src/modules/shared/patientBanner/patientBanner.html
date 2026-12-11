@@ -1,0 +1,15 @@
+<template>
+  <template lwc:if={patient}>
+    <div class="banner">
+      <div class="banner-main">
+        <strong class="banner-name">{patient.legal_name}</strong>
+        <span class="banner-mrn">{patient.mrn}</span>
+      </div>
+      <div class="banner-meta">
+        <span>Age: {ageDisplay}</span>
+        <span>Gender: {genderDisplay}</span>
+        <span>Phone: {phoneDisplay}</span>
+      </div>
+    </div>
+  </template>
+</template>

@@ -1,0 +1,426 @@
+<template>
+  <section class="billing-page">
+    <div class="summary-bar card">
+      <div class="summary-header">
+        <h3 class="card-title">Daily Collection Summary</h3>
+        <input type="date" class="input input--sm" value={summaryDate} onchange={handleSummaryDateChange} />
+      </div>
+      <template lwc:if={dailySummary}>
+        <div class="summary-metrics">
+          <div class="metric">
+            <span class="muted">Payments</span>
+            <strong>{dailySummary.payment_count}</strong>
+          </div>
+          <div class="metric">
+            <span class="muted">Gross Collected</span>
+            <strong>{dailySummary.gross_collected}</strong>
+          </div>
+          <div class="metric">
+            <span class="muted">Refunds Processed</span>
+            <strong>{dailySummary.refunds_processed}</strong>
+          </div>
+          <div class="metric metric--net">
+            <span class="muted">Net Collected</span>
+            <strong>{dailySummary.net_collected}</strong>
+          </div>
+        </div>
+        <div class="method-chips">
+          <template for:each={dailySummary.by_method} for:item="m">
+            <span key={m.payment_method_id} class="method-chip">
+              {m.name}: <strong>{m.total_amount}</strong> ({m.payment_count})
+            </span>
+          </template>
+        </div>
+      </template>
+    </div>
+
+    <div class="tabs-bar">
+      <button type="button" class={collectTabClass} data-tab="collect" onclick={selectTab}>
+        Collect &amp; Balance
+      </button>
+      <button type="button" class={paymentsTabClass} data-tab="payments" onclick={selectTab}>
+        Payments &amp; Receipts
+      </button>
+      <button type="button" class={refundsTabClass} data-tab="refunds" onclick={selectTab}>
+        Refunds
+      </button>
+    </div>
+
+    <template lwc:if={isCollectTab}>
+      <div class="card">
+        <h3 class="card-title">Patient Outstanding Balance</h3>
+        <div class="form-row">
+          <div class="field">
+            <shared-patient-picker
+              label="Patient"
+              placeholder="Search patient by name or MRN..."
+              onselect={handlePatientSelect}
+            ></shared-patient-picker>
+          </div>
+        </div>
+
+        <template lwc:if={balanceSummary}>
+          <div class="balance-grid">
+            <div class="metric">
+              <span class="muted">Total Billed</span>
+              <strong>{balanceSummary.currency} {balanceSummary.total_billed}</strong>
+            </div>
+            <div class="metric">
+              <span class="muted">Total Paid / Allocated</span>
+              <strong>{balanceSummary.currency} {balanceSummary.total_allocated}</strong>
+            </div>
+            <div class="metric">
+              <span class="muted">Unallocated Credit</span>
+              <strong>{balanceSummary.currency} {balanceSummary.unallocated_credit}</strong>
+            </div>
+            <div class="metric metric--outstanding">
+              <span class="muted">Outstanding Balance</span>
+              <strong>{balanceSummary.currency} {balanceSummary.outstanding_balance}</strong>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <template lwc:if={balanceSummary}>
+        <div class="collect-grid">
+          <div class="card">
+            <div class="section-header">
+              <h3 class="card-title">Open Posted Invoices (Split Allocation)</h3>
+              <button type="button" class="btn btn--secondary btn--sm" onclick={autoAllocate}>
+                Auto-Allocate
+              </button>
+            </div>
+            <template lwc:if={hasOpenInvoices}>
+              <table class="crm-table">
+                <thead>
+                  <tr>
+                    <th>Invoice #</th>
+                    <th class="num">Net Total</th>
+                    <th class="num">Paid</th>
+                    <th class="num">Balance Due</th>
+                    <th class="num">Allocate Now</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template for:each={openInvoicesRows} for:item="inv">
+                    <tr key={inv.id}>
+                      <td><strong>{inv.invoice_number}</strong></td>
+                      <td class="num">{inv.net_total}</td>
+                      <td class="num">{inv.paid_amount}</td>
+                      <td class="num"><strong>{inv.balance_due}</strong></td>
+                      <td class="num">
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          class="input input--xs"
+                          data-id={inv.id}
+                          value={inv.allocValue}
+                          oninput={handleAllocInput}
+                        />
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </template>
+            <template lwc:else>
+              <p class="muted">No open posted invoices with remaining balance.</p>
+            </template>
+          </div>
+
+          <template lwc:if={canCollect}>
+            <div class="card">
+              <h3 class="card-title">Collect Payment</h3>
+              <div class="form-stack">
+                <div class="field">
+                  <label for="bil-method">Payment Method</label>
+                  <select id="bil-method" class="input" onchange={handleMethodChange}>
+                    <template for:each={paymentMethods} for:item="pm">
+                      <option key={pm.id} value={pm.id}>{pm.name}</option>
+                    </template>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="bil-amount">Amount</label>
+                  <input
+                    id="bil-amount"
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    class="input"
+                    value={paymentAmount}
+                    oninput={handleAmountInput}
+                  />
+                  <template lwc:if={fieldErrors.amount}>
+                    <span class="field-error">{fieldErrors.amount}</span>
+                  </template>
+                </div>
+                <div class="field">
+                  <label for="bil-ref">External Reference <span lwc:if={selectedMethodRequiresRef}>*</span></label>
+                  <input
+                    id="bil-ref"
+                    type="text"
+                    class="input"
+                    placeholder="UPI / Transaction / Cheque Ref (no card/CVV)"
+                    value={externalReference}
+                    oninput={handleExternalRefInput}
+                  />
+                  <template lwc:if={fieldErrors.external_reference}>
+                    <span class="field-error">{fieldErrors.external_reference}</span>
+                  </template>
+                </div>
+                <div class="field">
+                  <label for="bil-notes">Notes</label>
+                  <input id="bil-notes" type="text" class="input" value={paymentNotes} oninput={handleNotesInput} />
+                </div>
+                <button
+                  type="button"
+                  class="btn btn--primary"
+                  disabled={isSaving}
+                  onclick={submitCollectPayment}
+                >
+                  Collect Payment &amp; Issue Receipt
+                </button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </template>
+
+    <template lwc:elseif={isPaymentsTab}>
+      <div class="card">
+        <div class="section-header">
+          <h3 class="card-title">Payments &amp; Receipts</h3>
+          <input
+            type="search"
+            class="input input--sm"
+            placeholder="Search receipt #, ref, patient..."
+            value={paymentSearch}
+            oninput={handlePaymentSearch}
+          />
+        </div>
+        <div class="table-wrap">
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>Receipt #</th>
+                <th>Patient</th>
+                <th>Method</th>
+                <th>Reference</th>
+                <th class="num">Amount</th>
+                <th class="num">Allocated</th>
+                <th class="num">Unallocated</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={formattedPayments} for:item="p">
+                <tr key={p.id}>
+                  <td><strong>{p.receipt_number}</strong></td>
+                  <td>{p.patient_name} <span class="muted">({p.patient_mrn})</span></td>
+                  <td>{p.payment_method_name}</td>
+                  <td>{p.external_reference}</td>
+                  <td class="num">{p.currency} {p.amount}</td>
+                  <td class="num">{p.allocated_amount}</td>
+                  <td class="num">{p.unallocated_amount}</td>
+                  <td><shared-status-pill label={p.statusLabel} tone={p.statusTone}></shared-status-pill></td>
+                  <td class="actions-cell">
+                    <button type="button" class="btn btn--secondary btn--sm" data-id={p.id} onclick={openReceipt}>
+                      Receipt
+                    </button>
+                    <template lwc:if={p.hasUnallocated}>
+                      <button
+                        type="button"
+                        class="btn btn--secondary btn--sm"
+                        data-id={p.id}
+                        onclick={openAllocateModal}
+                      >
+                        Allocate
+                      </button>
+                    </template>
+                    <template lwc:if={p.canRefund}>
+                      <button
+                        type="button"
+                        class="btn btn--danger btn--sm"
+                        data-id={p.id}
+                        onclick={openRefundModal}
+                      >
+                        Refund
+                      </button>
+                    </template>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <template lwc:elseif={isRefundsTab}>
+      <div class="card">
+        <div class="section-header">
+          <h3 class="card-title">Refund Requests &amp; Approvals</h3>
+          <select class="input input--sm" onchange={handleRefundStatusFilter}>
+            <option value="">All Statuses</option>
+            <option value="requested">Requested</option>
+            <option value="processed">Processed</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <table class="crm-table">
+          <thead>
+            <tr>
+              <th>Refund #</th>
+              <th>Amount</th>
+              <th>Reason</th>
+              <th>Requested By</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={formattedRefunds} for:item="r">
+              <tr key={r.id}>
+                <td><strong>{r.refund_number}</strong></td>
+                <td>{r.amount}</td>
+                <td>{r.reason}</td>
+                <td>{r.requested_by_name}</td>
+                <td><shared-status-pill label={r.statusLabel} tone={r.statusTone}></shared-status-pill></td>
+                <td class="actions-cell">
+                  <template lwc:if={r.canAct}>
+                    <button
+                      type="button"
+                      class="btn btn--primary btn--sm"
+                      data-id={r.id}
+                      disabled={isSaving}
+                      onclick={handleApproveRefund}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn--danger btn--sm"
+                      data-id={r.id}
+                      disabled={isSaving}
+                      onclick={openRejectModal}
+                    >
+                      Reject
+                    </button>
+                  </template>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </template>
+
+    <template lwc:if={showReceiptModal}>
+      <shared-modal open={showReceiptModal} title="Payment Receipt" onclose={closeReceiptModal}>
+        <template lwc:if={selectedPayment}>
+          <div class="receipt-box">
+            <p><strong>Receipt #:</strong> {selectedPayment.receipt.receipt_number}</p>
+            <p><strong>Hospital:</strong> {selectedPayment.hospital_name}</p>
+            <p><strong>Patient:</strong> {selectedPayment.patient_name} ({selectedPayment.patient_mrn})</p>
+            <p><strong>Method:</strong> {selectedPayment.payment_method_name}</p>
+            <p><strong>Reference:</strong> {selectedPayment.external_reference}</p>
+            <p><strong>Amount Paid:</strong> {selectedPayment.currency} {selectedPayment.amount}</p>
+            <p><strong>Status:</strong> {selectedPayment.status}</p>
+          </div>
+        </template>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeReceiptModal}>Close</button>
+          <button type="button" class="btn btn--primary" onclick={printReceipt}>Print Receipt</button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showAllocateModal}>
+      <shared-modal open={showAllocateModal} title="Allocate Payment to Invoices" onclose={closeAllocateModal}>
+        <p>Unallocated balance: <strong>{selectedPayment.currency} {selectedPayment.unallocated_amount}</strong></p>
+        <table class="crm-table">
+          <thead>
+            <tr>
+              <th>Invoice #</th>
+              <th class="num">Balance Due</th>
+              <th class="num">Allocate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={allocateModalRows} for:item="inv">
+              <tr key={inv.id}>
+                <td>{inv.invoice_number}</td>
+                <td class="num">{inv.balance_due}</td>
+                <td class="num">
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    class="input input--xs"
+                    data-id={inv.id}
+                    value={inv.allocValue}
+                    oninput={handleAllocateModalInput}
+                  />
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeAllocateModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={confirmAllocateModal}>
+            Save Allocation
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showRefundModal}>
+      <shared-modal open={showRefundModal} title="Request Refund" onclose={closeRefundModal}>
+        <div class="form-stack">
+          <div class="field">
+            <label for="ref-amount">Refund Amount</label>
+            <input
+              id="ref-amount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              class="input"
+              value={refundAmount}
+              oninput={handleRefundAmountInput}
+            />
+          </div>
+          <div class="field">
+            <label for="ref-reason">Reason</label>
+            <textarea id="ref-reason" rows="2" class="input" oninput={handleRefundReasonInput}>{refundReason}</textarea>
+          </div>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeRefundModal}>Cancel</button>
+          <button type="button" class="btn btn--danger" disabled={isSaving} onclick={confirmRefundRequest}>
+            Submit Refund Request
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showRejectModal}>
+      <shared-modal open={showRejectModal} title="Reject Refund Request" onclose={closeRejectModal}>
+        <div class="field">
+          <label for="rej-reason">Rejection Reason</label>
+          <textarea id="rej-reason" rows="2" class="input" oninput={handleRejectReasonInput}>{rejectReason}</textarea>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeRejectModal}>Cancel</button>
+          <button type="button" class="btn btn--danger" disabled={isSaving} onclick={confirmRejectRefund}>
+            Confirm Reject
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+  </section>
+</template>

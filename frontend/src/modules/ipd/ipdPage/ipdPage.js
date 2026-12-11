@@ -1,0 +1,386 @@
+import { LightningElement, api } from 'lwc';
+import { hasPermission } from '../../../services/authService.js';
+import {
+  showErrorToast,
+  showInfoToast,
+  showSuccessToast,
+  showWarningToast,
+} from '../../../services/toastService.js';
+import { listCatalogServices } from '../../../services/invoiceService.js';
+import {
+  captureDailyCharge,
+  confirmAdmission,
+  createAdmission,
+  flattenAvailableBeds,
+  getAdmission,
+  getBedAvailability,
+  listAdmissions,
+  listDoctors,
+  markDischargeReady,
+  transferBed,
+} from '../../../services/ipdService.js';
+
+export default class IpdPage extends LightningElement {
+  @api user = null;
+
+  viewMode = 'census';
+  bannerMessage = '';
+  bannerTone = 'info';
+  isLoading = false;
+  isSaving = false;
+
+  // Census & bed availability
+  admissions = [];
+  search = '';
+  statusFilter = '';
+  wards = [];
+  doctors = [];
+  services = [];
+
+  // New admission modal
+  showAdmitModal = false;
+  admitPatientId = '';
+  admitDoctorId = '';
+  admitSource = 'direct';
+  admitBedId = '';
+  admitReason = '';
+
+  // Active stay workspace
+  activeAdmission = null;
+  showConfirmModal = false;
+  confirmBedId = '';
+  showTransferModal = false;
+  transferBedId = '';
+  transferReason = '';
+  showChargeModal = false;
+  chargeServiceId = '';
+  chargeQuantity = '1.00';
+  chargeDate = new Date().toISOString().slice(0, 10);
+  chargeNotes = '';
+
+  connectedCallback() {
+    this.loadInitialData();
+  }
+
+  async loadInitialData() {
+    await Promise.all([
+      this.loadAdmissions(),
+      this.loadAvailability(),
+      this.loadCatalogs(),
+    ]);
+  }
+
+  get canManage() {
+    return hasPermission(this.user, 'ipd.manage');
+  }
+
+  get isCensusView() {
+    return this.viewMode === 'census';
+  }
+
+  get isDetailView() {
+    return this.viewMode === 'detail' && Boolean(this.activeAdmission);
+  }
+
+  get bannerClass() {
+    return `banner banner--${this.bannerTone}`;
+  }
+
+  get availableBeds() {
+    return flattenAvailableBeds(this.wards);
+  }
+
+  get formattedAdmissions() {
+    return this.admissions.map((adm) => ({
+      ...adm,
+      bedLabel: adm.ward_name ? `${adm.ward_name} - ${adm.bed_number}` : 'Unassigned',
+      statusTone:
+        adm.status === 'admitted'
+          ? 'success'
+          : adm.status === 'discharge_ready'
+            ? 'warning'
+            : adm.status === 'cancelled'
+              ? 'danger'
+              : 'info',
+      statusLabel: adm.status.replace('_', ' ').toUpperCase(),
+    }));
+  }
+
+  get activeStatusLabel() {
+    return (this.activeAdmission?.status || '').replace('_', ' ').toUpperCase();
+  }
+
+  get activeStatusTone() {
+    const s = this.activeAdmission?.status;
+    return s === 'admitted' ? 'success' : s === 'discharge_ready' ? 'warning' : 'info';
+  }
+
+  get canConfirmBed() {
+    return this.canManage && this.activeAdmission?.status === 'requested';
+  }
+
+  get canTransferOrCharge() {
+    return this.canManage && ['admitted', 'discharge_ready'].includes(this.activeAdmission?.status);
+  }
+
+  get canMarkDischargeReady() {
+    return this.canManage && this.activeAdmission?.status === 'admitted';
+  }
+
+  get activeBedDisplay() {
+    if (!this.activeAdmission?.ward_name) return 'Unassigned';
+    return `${this.activeAdmission.ward_name} - ${this.activeAdmission.bed_number}`;
+  }
+
+  get totalCapturedCharges() {
+    const sum = (this.activeAdmission?.daily_charges || []).reduce(
+      (acc, c) => acc + Number(c.line_total || 0),
+      0
+    );
+    return sum.toFixed(2);
+  }
+
+  setBanner(msg, tone = 'info') {
+    this.bannerMessage = msg;
+    this.bannerTone = tone;
+    if (!msg) return;
+    if (tone === 'success') showSuccessToast(msg);
+    else if (tone === 'danger') showErrorToast(msg);
+    else if (tone === 'warning') showWarningToast(msg);
+    else showInfoToast(msg);
+  }
+
+  clearBanner() {
+    this.bannerMessage = '';
+  }
+
+  async loadAdmissions() {
+    this.isLoading = true;
+    try {
+      const res = await listAdmissions({ search: this.search, status: this.statusFilter });
+      this.admissions = res?.results || [];
+    } catch (err) {
+      this.setBanner(err.message || 'Failed to load admissions.', 'danger');
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  async loadAvailability() {
+    try {
+      const res = await getBedAvailability();
+      this.wards = res?.results || [];
+    } catch {
+      this.wards = [];
+    }
+  }
+
+  async loadCatalogs() {
+    try {
+      const [docRes, svcRes] = await Promise.all([listDoctors(), listCatalogServices()]);
+      this.doctors = docRes?.results || docRes || [];
+      this.services = svcRes?.results || svcRes || [];
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  handleSearchInput(event) {
+    this.search = event.target.value;
+    this.loadAdmissions();
+  }
+
+  handleStatusFilterChange(event) {
+    this.statusFilter = event.target.value;
+    this.loadAdmissions();
+  }
+
+  openAdmitModal() {
+    this.clearBanner();
+    this.admitPatientId = '';
+    this.admitDoctorId = '';
+    this.admitSource = 'direct';
+    this.admitBedId = '';
+    this.admitReason = '';
+    this.showAdmitModal = true;
+  }
+
+  closeAdmitModal() {
+    this.showAdmitModal = false;
+  }
+
+  handlePatientSelect(event) {
+    this.admitPatientId = event.detail?.patientId || '';
+  }
+
+  handleAdmitField(event) {
+    const field = event.currentTarget.dataset.field;
+    this[field] = event.target.value;
+  }
+
+  async submitAdmitModal() {
+    if (!this.admitPatientId) {
+      this.setBanner('Select a patient to admit.', 'danger');
+      return;
+    }
+    this.isSaving = true;
+    try {
+      const created = await createAdmission({
+        patient: this.admitPatientId,
+        admitting_doctor: this.admitDoctorId || null,
+        admission_source: this.admitSource,
+        bed: this.admitBedId || null,
+        reason_for_admission: this.admitReason.trim(),
+      });
+      this.showAdmitModal = false;
+      this.activeAdmission = created;
+      this.viewMode = 'detail';
+      await Promise.all([this.loadAdmissions(), this.loadAvailability()]);
+      this.setBanner(`Admission ${created.admission_number} created.`, 'success');
+    } catch (err) {
+      this.setBanner(err.message || 'Failed to create admission.', 'danger');
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  async openAdmissionDetail(event) {
+    const id = event.currentTarget.dataset.id;
+    this.clearBanner();
+    this.isLoading = true;
+    try {
+      this.activeAdmission = await getAdmission(id);
+      this.viewMode = 'detail';
+    } catch (err) {
+      this.setBanner(err.message || 'Failed to load admission details.', 'danger');
+    } finally {
+      this.isLoading = false;
+    }
+  }
+
+  backToCensus() {
+    this.viewMode = 'census';
+    this.activeAdmission = null;
+    this.loadAdmissions();
+    this.loadAvailability();
+  }
+
+  openConfirmModal() {
+    this.confirmBedId = this.availableBeds[0]?.id || '';
+    this.showConfirmModal = true;
+  }
+
+  closeConfirmModal() {
+    this.showConfirmModal = false;
+  }
+
+  handleConfirmBedChange(event) {
+    this.confirmBedId = event.target.value;
+  }
+
+  async submitConfirmBed() {
+    if (!this.confirmBedId) {
+      this.setBanner('Select an available bed.', 'danger');
+      return;
+    }
+    this.isSaving = true;
+    try {
+      this.activeAdmission = await confirmAdmission(this.activeAdmission.id, this.confirmBedId);
+      this.showConfirmModal = false;
+      await this.loadAvailability();
+      this.setBanner('Admission confirmed and bed assigned.', 'success');
+    } catch (err) {
+      this.setBanner(err.message || 'Failed to confirm bed.', 'danger');
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  openTransferModal() {
+    this.transferBedId = this.availableBeds[0]?.id || '';
+    this.transferReason = '';
+    this.showTransferModal = true;
+  }
+
+  closeTransferModal() {
+    this.showTransferModal = false;
+  }
+
+  handleTransferField(event) {
+    const field = event.currentTarget.dataset.field;
+    this[field] = event.target.value;
+  }
+
+  async submitTransfer() {
+    if (!this.transferBedId || !this.transferReason.trim()) {
+      this.setBanner('Select a target bed and enter a transfer reason.', 'danger');
+      return;
+    }
+    this.isSaving = true;
+    try {
+      this.activeAdmission = await transferBed(
+        this.activeAdmission.id,
+        this.transferBedId,
+        this.transferReason.trim()
+      );
+      this.showTransferModal = false;
+      await this.loadAvailability();
+      this.setBanner('Bed transfer completed.', 'success');
+    } catch (err) {
+      this.setBanner(err.message || 'Bed transfer failed.', 'danger');
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  openChargeModal() {
+    this.chargeServiceId = this.services[0]?.id || '';
+    this.chargeQuantity = '1.00';
+    this.chargeNotes = '';
+    this.showChargeModal = true;
+  }
+
+  closeChargeModal() {
+    this.showChargeModal = false;
+  }
+
+  handleChargeField(event) {
+    const field = event.currentTarget.dataset.field;
+    this[field] = event.target.value;
+  }
+
+  async submitCharge() {
+    if (!this.chargeServiceId) {
+      this.setBanner('Select a service item.', 'danger');
+      return;
+    }
+    this.isSaving = true;
+    try {
+      await captureDailyCharge(this.activeAdmission.id, {
+        service_catalog: this.chargeServiceId,
+        service_date: this.chargeDate,
+        quantity: this.chargeQuantity || '1.00',
+        notes: this.chargeNotes.trim(),
+      });
+      this.activeAdmission = await getAdmission(this.activeAdmission.id);
+      this.showChargeModal = false;
+      this.setBanner('Daily charge captured.', 'success');
+    } catch (err) {
+      this.setBanner(err.message || 'Failed to capture charge.', 'danger');
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  async handleDischargeReady() {
+    this.isSaving = true;
+    try {
+      this.activeAdmission = await markDischargeReady(this.activeAdmission.id);
+      this.setBanner('Admission marked as Discharge Ready.', 'success');
+    } catch (err) {
+      this.setBanner(err.message || 'Failed to update status.', 'danger');
+    } finally {
+      this.isSaving = false;
+    }
+  }
+}

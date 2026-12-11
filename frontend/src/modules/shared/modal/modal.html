@@ -1,0 +1,20 @@
+<template>
+  <template lwc:if={open}>
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-panel">
+        <header class="modal-header">
+          <h2 id="modal-title" class="modal-title">{title}</h2>
+          <button type="button" class="close-btn" aria-label="Close modal" onclick={handleClose}>
+            ✕
+          </button>
+        </header>
+        <div class="modal-body">
+          <slot></slot>
+        </div>
+        <footer class="modal-footer">
+          <slot name="footer"></slot>
+        </footer>
+      </div>
+    </div>
+  </template>
+</template>

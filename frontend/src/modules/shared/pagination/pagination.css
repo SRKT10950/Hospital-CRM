@@ -1,0 +1,35 @@
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+}
+
+.pager-info,
+.pager-page {
+  font-size: 0.88rem;
+  color: var(--color-muted, #667784);
+}
+
+.pager-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pager-btn {
+  border: 1px solid var(--color-border, #d9e1e7);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #18232d);
+  border-radius: var(--radius-sm, 6px);
+  padding: 6px 12px;
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+.pager-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

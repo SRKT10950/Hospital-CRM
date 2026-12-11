@@ -1,0 +1,110 @@
+<template>
+  <shared-toast-container></shared-toast-container>
+  <template lwc:if={isBootstrapping}>
+    <div class="bootstrap-wrap">
+      <shared-loading-state message="Initializing Healthcare CRM..."></shared-loading-state>
+    </div>
+  </template>
+
+  <template lwc:elseif={isUnauthenticated}>
+    <shared-login-form
+      is-submitting={isLoggingIn}
+      error-message={loginError}
+      onlogin={handleLogin}
+    ></shared-login-form>
+  </template>
+
+  <template lwc:else>
+    <shared-layout-shell
+      routes={visibleRoutes}
+      current-path={currentPath}
+      page-title={pageTitle}
+      user={user}
+      is-logging-out={isLoggingOut}
+      onnavigate={handleNavigate}
+      onlogout={handleLogout}
+    >
+      <template lwc:if={isDashboard}>
+        <section class="dashboard-grid">
+          <article class="crm-card">
+            <h2 class="card-title">System Health</h2>
+            <template lwc:if={healthLoading}>
+              <shared-loading-state message="Checking backend status..."></shared-loading-state>
+            </template>
+            <template lwc:elseif={healthError}>
+              <shared-status-pill label="Unavailable" tone="danger"></shared-status-pill>
+              <p class="card-meta">{healthError}</p>
+            </template>
+            <template lwc:elseif={healthData}>
+              <div class="status-row">
+                <shared-status-pill label={healthStatusLabel} tone={healthTone}></shared-status-pill>
+                <span class="card-meta">API {healthData.api_version} · DB: {healthData.database}</span>
+              </div>
+            </template>
+          </article>
+
+          <article class="crm-card">
+            <h2 class="card-title">Session &amp; Access</h2>
+            <p class="card-meta">Signed in as <strong>{user.username}</strong></p>
+            <p class="card-meta">Roles: {rolesDisplay}</p>
+            <p class="card-meta">Granted permissions: {permissionCount}</p>
+          </article>
+        </section>
+      </template>
+
+      <template lwc:elseif={isPatientsRoute}>
+        <patients-patient-page user={user}></patients-patient-page>
+      </template>
+
+      <template lwc:elseif={isReceptionRoute}>
+        <reception-reception-page user={user}></reception-reception-page>
+      </template>
+
+      <template lwc:elseif={isOpdRoute}>
+        <opd-opd-page user={user}></opd-opd-page>
+      </template>
+
+      <template lwc:elseif={isDoctorRoute}>
+        <doctor-doctor-page user={user}></doctor-doctor-page>
+      </template>
+
+      <template lwc:elseif={isInvoicesRoute}>
+        <invoices-invoice-page user={user}></invoices-invoice-page>
+      </template>
+
+      <template lwc:elseif={isBillingRoute}>
+        <billing-billing-page user={user}></billing-billing-page>
+      </template>
+
+      <template lwc:elseif={isIpdRoute}>
+        <ipd-ipd-page user={user}></ipd-ipd-page>
+      </template>
+
+      <template lwc:elseif={isDischargeRoute}>
+        <discharge-discharge-page user={user}></discharge-discharge-page>
+      </template>
+
+      <template lwc:elseif={isPatientRecordRoute}>
+        <records-patient-record-page user={user}></records-patient-record-page>
+      </template>
+
+      <template lwc:elseif={isSettingsRoute}>
+        <settings-settings-page user={user}></settings-settings-page>
+      </template>
+
+      <template lwc:elseif={hasRouteAccess}>
+        <shared-empty-state
+          title={pageTitle}
+          description="This module workspace is registered in the navigation shell and ready for feature implementation."
+        ></shared-empty-state>
+      </template>
+
+      <template lwc:else>
+        <shared-empty-state
+          title="Access Restricted"
+          description="You do not have permission to view this route or the page does not exist."
+        ></shared-empty-state>
+      </template>
+    </shared-layout-shell>
+  </template>
+</template>

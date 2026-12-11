@@ -1,0 +1,122 @@
+<template>
+  <section class="settings-layout">
+    <nav class="cat-nav" aria-label="Settings categories">
+      <template for:each={categories} for:item="cat">
+        <button
+          key={cat.id}
+          type="button"
+          class={cat.tabClass}
+          data-id={cat.id}
+          onclick={handleCategorySelect}
+        >
+          {cat.label}
+        </button>
+      </template>
+    </nav>
+
+    <div class="settings-main">
+      <header class="settings-header">
+        <h2 class="settings-title">{activeCategory.label}</h2>
+        <template lwc:if={canAdd}>
+          <button type="button" class="btn btn--primary" onclick={openCreateModal}>
+            + Add {activeCategory.label}
+          </button>
+        </template>
+      </header>
+
+      <template lwc:if={bannerMessage}>
+        <div class={bannerClass} role="status">{bannerMessage}</div>
+      </template>
+
+      <template lwc:if={isLoading}>
+        <shared-loading-state message="Loading configuration..."></shared-loading-state>
+      </template>
+      <template lwc:elseif={errorMessage}>
+        <div class="alert alert--error" role="alert">{errorMessage}</div>
+      </template>
+      <template lwc:elseif={hasItems}>
+        <shared-data-table
+          columns={activeCategory.columns}
+          rows={tableRows}
+          key-field="id"
+          action-label={rowActionLabel}
+          onrowaction={handleRowAction}
+        ></shared-data-table>
+
+        <shared-pagination
+          page={page}
+          page-size={pageSize}
+          total-count={totalCount}
+          onpagechange={handlePageChange}
+        ></shared-pagination>
+      </template>
+      <template lwc:else>
+        <shared-empty-state
+          title="No configuration records"
+          description="Use the Add button to configure this section."
+        ></shared-empty-state>
+      </template>
+    </div>
+
+    <shared-modal open={modalOpen} title={modalTitle} onclose={closeModal}>
+      <template lwc:if={modalOpen}>
+        <template lwc:if={formError}>
+          <div class="alert alert--error" role="alert">{formError}</div>
+        </template>
+
+        <form class="settings-form" onsubmit={handleSubmit}>
+          <template for:each={renderedFields} for:item="field">
+            <div key={field.name} class="field">
+              <template lwc:if={field.isCheckbox}>
+                <label class="checkbox-label">
+                  <input
+                    type="checkbox"
+                    name={field.name}
+                    checked={field.checked}
+                    onchange={handleFieldChange}
+                  />
+                  <span>{field.label}</span>
+                </label>
+              </template>
+              <template lwc:elseif={field.isSelect}>
+                <label for={field.inputId}>{field.label}</label>
+                <select id={field.inputId} name={field.name} onchange={handleFieldChange}>
+                  <option value="">-- Select --</option>
+                  <template for:each={field.selectOptions} for:item="opt">
+                    <option key={opt.value} value={opt.value} selected={opt.selected}>
+                      {opt.label}
+                    </option>
+                  </template>
+                </select>
+              </template>
+              <template lwc:else>
+                <label for={field.inputId}>{field.label}</label>
+                <input
+                  id={field.inputId}
+                  name={field.name}
+                  type={field.type}
+                  step="any"
+                  value={field.value}
+                  oninput={handleFieldChange}
+                />
+              </template>
+            </div>
+          </template>
+        </form>
+      </template>
+
+      <div slot="footer" class="modal-actions">
+        <template lwc:if={editingItem}>
+          <button type="button" class="btn btn--secondary" onclick={handleToggleActive}>
+            {toggleActiveLabel}
+          </button>
+        </template>
+        <button type="button" class="btn btn--ghost" onclick={closeModal}>Cancel</button>
+        <button type="button" class="btn btn--primary" disabled={isSaving} onclick={handleSubmit}>
+          <template lwc:if={isSaving}>Saving...</template>
+          <template lwc:else>Save</template>
+        </button>
+      </div>
+    </shared-modal>
+  </section>
+</template>

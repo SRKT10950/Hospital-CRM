@@ -1,0 +1,14 @@
+<template>
+  <form class="search-form" onsubmit={handleSubmit}>
+    <label class="sr-only" for="search-input">{label}</label>
+    <input
+      id="search-input"
+      type="search"
+      class="search-input"
+      placeholder={placeholder}
+      value={value}
+      oninput={handleInput}
+    />
+    <button type="submit" class="search-btn">Search</button>
+  </form>
+</template>

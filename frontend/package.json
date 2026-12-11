@@ -1,0 +1,24 @@
+{
+  "name": "healthcare-crm-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c",
+    "watch": "rollup -c -w",
+    "preview": "sirv dist --single --port 5173",
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "lwc": "^9.7.1"
+  },
+  "devDependencies": {
+    "@lwc/rollup-plugin": "^9.7.1",
+    "@rollup/plugin-node-resolve": "^15.3.0",
+    "@rollup/plugin-replace": "^5.0.7",
+    "rollup": "^4.24.0",
+    "rollup-plugin-copy": "^3.5.0",
+    "sirv-cli": "^3.0.0"
+  }
+}

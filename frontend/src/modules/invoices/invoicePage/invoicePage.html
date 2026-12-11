@@ -1,0 +1,541 @@
+<template>
+  <section class="invoice-page">
+    <template lwc:if={isListView}>
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <input
+            type="search"
+            class="input"
+            placeholder="Search invoice #, patient name, MRN, visit #..."
+            value={search}
+            oninput={handleSearchInput}
+          />
+          <select class="input" value={statusFilter} onchange={handleStatusFilterChange}>
+            <option value="">All Statuses</option>
+            <option value="draft">Draft</option>
+            <option value="posted">Posted</option>
+            <option value="voided">Voided</option>
+          </select>
+          <select class="input" value={sourceFilter} onchange={handleSourceFilterChange}>
+            <option value="">All Sources</option>
+            <option value="opd">OPD Visit</option>
+            <option value="ipd">IPD Admission</option>
+            <option value="direct">Direct / Counter</option>
+          </select>
+        </div>
+        <template lwc:if={canManage}>
+          <button type="button" class="btn btn--primary" onclick={startNewDraft}>
+            + New Draft Invoice
+          </button>
+        </template>
+      </div>
+
+      <template lwc:if={isLoading}>
+        <shared-loading-state message="Loading invoices..."></shared-loading-state>
+      </template>
+      <template lwc:else>
+        <div class="card table-wrap">
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>Invoice #</th>
+                <th>Patient</th>
+                <th>Source</th>
+                <th>Status</th>
+                <th class="num">Grand Total</th>
+                <th class="num">Net Total</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={invoices} for:item="inv">
+                <tr key={inv.id}>
+                  <td><strong>{inv.displayNumber}</strong></td>
+                  <td>{inv.patient_name} <span class="muted">({inv.patient_mrn})</span></td>
+                  <td>{inv.sourceLabel}</td>
+                  <td>
+                    <shared-status-pill label={inv.statusLabel} tone={inv.statusTone}></shared-status-pill>
+                  </td>
+                  <td class="num">{inv.grandTotalDisplay}</td>
+                  <td class="num"><strong>{inv.netTotalDisplay}</strong></td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      data-id={inv.id}
+                      onclick={openInvoice}
+                    >
+                      Open
+                    </button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+          <template lwc:if={totalCount}>
+            <div class="pagination-bar">
+              <span class="muted">Page {page} of {totalPages} ({totalCount} total)</span>
+              <div class="pagination-actions">
+                <button type="button" class="btn btn--secondary btn--sm" onclick={handlePrevPage}>Prev</button>
+                <button type="button" class="btn btn--secondary btn--sm" onclick={handleNextPage}>Next</button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </template>
+    </template>
+
+    <template lwc:elseif={isBuilderView}>
+      <div class="workspace-header">
+        <div class="workspace-title-group">
+          <button type="button" class="btn btn--secondary" onclick={backToList}>
+            ← Back to Invoices
+          </button>
+          <h2 class="workspace-title">{activeHeaderTitle}</h2>
+          <shared-status-pill label={activeStatusLabel} tone={activeStatusTone}></shared-status-pill>
+        </div>
+        <div class="workspace-actions">
+          <template lwc:if={activeInvoice}>
+            <button type="button" class="btn btn--secondary" onclick={openPrintView}>
+              Printable View
+            </button>
+          </template>
+          <template lwc:if={isDraft}>
+            <template lwc:if={canManage}>
+              <button type="button" class="btn btn--secondary" disabled={isSaving} onclick={saveDraft}>
+                Save Draft
+              </button>
+            </template>
+            <template lwc:if={canPost}>
+              <button type="button" class="btn btn--primary" disabled={isSaving} onclick={openPostConfirm}>
+                Review &amp; Post
+              </button>
+            </template>
+          </template>
+          <template lwc:if={isPosted}>
+            <template lwc:if={canAdjust}>
+              <button type="button" class="btn btn--secondary" onclick={openAdjustModal}>
+                + Credit / Debit Note
+              </button>
+            </template>
+            <template lwc:if={canVoid}>
+              <button type="button" class="btn btn--danger" onclick={openVoidModal}>
+                Void Invoice
+              </button>
+            </template>
+          </template>
+        </div>
+      </div>
+
+      <div class="builder-grid">
+        <div class="card">
+          <h3 class="card-title">Patient &amp; Source Allocation</h3>
+          <template lwc:if={showPatientSelector}>
+            <div class="form-row">
+              <div class="field">
+                <shared-patient-picker
+                  label="Patient"
+                  placeholder="Search patient by name or MRN..."
+                  onselect={handlePatientSelect}
+                ></shared-patient-picker>
+                <template lwc:if={fieldErrors.patient}>
+                  <span class="field-error">{fieldErrors.patient}</span>
+                </template>
+              </div>
+            </div>
+          </template>
+          <template lwc:else>
+            <p class="patient-summary">
+              <strong>Patient:</strong> {selectedPatientLabel}
+            </p>
+          </template>
+
+          <div class="form-row">
+            <div class="field">
+              <label for="inv-source-type">Source Allocation</label>
+              <select
+                id="inv-source-type"
+                class="input"
+                value={sourceType}
+                disabled={isReadOnly}
+                onchange={handleSourceTypeChange}
+              >
+                <option value="direct">Direct / Counter</option>
+                <option value="opd">OPD Visit</option>
+                <option value="ipd">IPD Admission</option>
+              </select>
+            </div>
+            <template lwc:if={isOpdSource}>
+              <div class="field">
+                <label for="inv-visit-select">OPD Visit</label>
+                <select
+                  id="inv-visit-select"
+                  class="input"
+                  value={selectedVisitId}
+                  disabled={isReadOnly}
+                  onchange={handleVisitChange}
+                >
+                  <option value="">-- Select OPD Visit --</option>
+                  <template for:each={visitOptions} for:item="v">
+                    <option key={v.id} value={v.id}>{v.visit_number} ({v.visit_date})</option>
+                  </template>
+                </select>
+                <template lwc:if={fieldErrors.visit}>
+                  <span class="field-error">{fieldErrors.visit}</span>
+                </template>
+              </div>
+            </template>
+            <template lwc:if={isIpdSource}>
+              <div class="field">
+                <label for="inv-adm-id">IPD Admission ID (UUID)</label>
+                <input
+                  id="inv-adm-id"
+                  type="text"
+                  class="input"
+                  value={admissionId}
+                  readonly={isReadOnly}
+                  oninput={handleAdmissionIdInput}
+                />
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div class="card totals-card">
+          <h3 class="card-title">Totals Preview</h3>
+          <dl class="totals-list">
+            <div class="totals-row">
+              <dt>Subtotal</dt>
+              <dd>{previewSubtotalDisplay}</dd>
+            </div>
+            <div class="totals-row">
+              <dt>Discounts</dt>
+              <dd>- {previewDiscountDisplay}</dd>
+            </div>
+            <div class="totals-row">
+              <dt>Tax Total</dt>
+              <dd>{previewTaxDisplay}</dd>
+            </div>
+            <div class="totals-row totals-row--grand">
+              <dt>Grand Total</dt>
+              <dd>{previewGrandTotalDisplay}</dd>
+            </div>
+            <template lwc:if={activeInvoice}>
+              <div class="totals-row">
+                <dt>Adjustments (CN/DN)</dt>
+                <dd>{activeAdjustmentTotalDisplay}</dd>
+              </div>
+              <div class="totals-row totals-row--net">
+                <dt>Net Total</dt>
+                <dd>{activeNetTotalDisplay}</dd>
+              </div>
+            </template>
+          </dl>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <h3 class="card-title">Line Items</h3>
+          <template lwc:if={fieldErrors.lines}>
+            <span class="field-error">{fieldErrors.lines}</span>
+          </template>
+          <template lwc:if={isDraft}>
+            <template lwc:if={canManage}>
+              <button type="button" class="btn btn--secondary btn--sm" onclick={addLine}>
+                + Add Line
+              </button>
+            </template>
+          </template>
+        </div>
+
+        <div class="table-wrap">
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Service Catalog</th>
+                <th>Description</th>
+                <th>Qty</th>
+                <th>Unit Price</th>
+                <th>Discount</th>
+                <th>Tax Rate</th>
+                <th class="num">Tax</th>
+                <th class="num">Line Total</th>
+                <th lwc:if={isDraft}></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={computedDraftLines} for:item="line">
+                <tr key={line.key}>
+                  <td>{line.rowNumber}</td>
+                  <td>
+                    <select
+                      class="input input--sm"
+                      data-key={line.key}
+                      value={line.service_catalog}
+                      disabled={isReadOnly}
+                      onchange={handleLineServiceChange}
+                    >
+                      <option value="">Custom Item</option>
+                      <template for:each={services} for:item="svc">
+                        <option key={svc.id} value={svc.id}>{svc.code} - {svc.name}</option>
+                      </template>
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      type="text"
+                      class="input input--sm"
+                      data-key={line.key}
+                      data-field="description_snapshot"
+                      value={line.description_snapshot}
+                      readonly={isReadOnly}
+                      oninput={handleLineFieldInput}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      class="input input--xs"
+                      data-key={line.key}
+                      data-field="quantity"
+                      value={line.quantity}
+                      readonly={isReadOnly}
+                      oninput={handleLineFieldInput}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      class="input input--xs"
+                      data-key={line.key}
+                      data-field="unit_price"
+                      value={line.unitPriceDisplay}
+                      readonly={line.disableUnitPrice}
+                      oninput={handleLineFieldInput}
+                    />
+                  </td>
+                  <td>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      class="input input--xs"
+                      data-key={line.key}
+                      data-field="discount_amount"
+                      value={line.discount_amount}
+                      readonly={isReadOnly}
+                      oninput={handleLineFieldInput}
+                    />
+                  </td>
+                  <td>{line.taxRateDisplay}</td>
+                  <td class="num">{line.taxAmountDisplay}</td>
+                  <td class="num"><strong>{line.lineTotalDisplay}</strong></td>
+                  <td lwc:if={isDraft}>
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm"
+                      data-key={line.key}
+                      disabled={isReadOnly}
+                      onclick={removeLine}
+                    >
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="form-row footer-fields">
+          <div class="field">
+            <label for="inv-discount">Invoice-Level Discount</label>
+            <input
+              id="inv-discount"
+              type="number"
+              step="0.01"
+              min="0"
+              class="input"
+              value={invoiceDiscountAmount}
+              readonly={isReadOnly}
+              oninput={handleInvoiceDiscountInput}
+            />
+          </div>
+          <div class="field field--wide">
+            <label for="inv-notes">Notes</label>
+            <input
+              id="inv-notes"
+              type="text"
+              class="input"
+              value={notes}
+              readonly={isReadOnly}
+              oninput={handleNotesInput}
+            />
+          </div>
+        </div>
+      </div>
+
+      <template lwc:if={hasAdjustments}>
+        <div class="card">
+          <h3 class="card-title">Credit &amp; Debit Adjustments</h3>
+          <table class="crm-table">
+            <thead>
+              <tr>
+                <th>Adjustment #</th>
+                <th>Type</th>
+                <th>Reason</th>
+                <th>Issued By</th>
+                <th>Issued At</th>
+                <th class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <template for:each={formattedAdjustments} for:item="adj">
+                <tr key={adj.id}>
+                  <td><strong>{adj.adjustment_number}</strong></td>
+                  <td>{adj.typeLabel}</td>
+                  <td>{adj.reason}</td>
+                  <td>{adj.issued_by_name}</td>
+                  <td>{adj.issuedAtDisplay}</td>
+                  <td class="num">{adj.amountDisplay}</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </template>
+
+      <template lwc:if={showPostModal}>
+        <shared-modal open={showPostModal} title="Confirm &amp; Post Invoice" onclose={closePostModal}>
+          <p>
+            Posting assigns a permanent sequential invoice number and locks all line items and prices.
+          </p>
+          <p>
+            <strong>Patient:</strong> {selectedPatientLabel}<br />
+            <strong>Grand Total:</strong> {previewGrandTotalDisplay}
+          </p>
+          <div slot="footer" class="modal-actions">
+            <button type="button" class="btn btn--secondary" onclick={closePostModal}>Cancel</button>
+            <button type="button" class="btn btn--primary" disabled={isSaving} onclick={confirmPostInvoice}>
+              Confirm &amp; Post
+            </button>
+          </div>
+        </shared-modal>
+      </template>
+
+      <template lwc:if={showVoidModal}>
+        <shared-modal open={showVoidModal} title="Void Invoice" onclose={closeVoidModal}>
+          <p>Voiding a posted invoice will issue a balancing credit note for the remaining net balance.</p>
+          <div class="field">
+            <label for="void-reason">Reason for Voiding</label>
+            <textarea id="void-reason" rows="3" class="input" oninput={handleVoidReasonInput}>{voidReason}</textarea>
+          </div>
+          <div slot="footer" class="modal-actions">
+            <button type="button" class="btn btn--secondary" onclick={closeVoidModal}>Cancel</button>
+            <button type="button" class="btn btn--danger" disabled={isSaving} onclick={confirmVoidInvoice}>
+              Confirm Void
+            </button>
+          </div>
+        </shared-modal>
+      </template>
+
+      <template lwc:if={showAdjustModal}>
+        <shared-modal open={showAdjustModal} title="Issue Credit / Debit Note" onclose={closeAdjustModal}>
+          <div class="form-stack">
+            <div class="field">
+              <label for="adj-type">Adjustment Type</label>
+              <select id="adj-type" class="input" value={adjustType} onchange={handleAdjustTypeChange}>
+                <option value="credit_note">Credit Note (Reduce Balance)</option>
+                <option value="debit_note">Debit Note (Increase Balance)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="adj-amount">Amount</label>
+              <input
+                id="adj-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                class="input"
+                value={adjustAmount}
+                oninput={handleAdjustAmountInput}
+              />
+            </div>
+            <div class="field">
+              <label for="adj-reason">Reason</label>
+              <textarea id="adj-reason" rows="2" class="input" oninput={handleAdjustReasonInput}>{adjustReason}</textarea>
+            </div>
+          </div>
+          <div slot="footer" class="modal-actions">
+            <button type="button" class="btn btn--secondary" onclick={closeAdjustModal}>Cancel</button>
+            <button type="button" class="btn btn--primary" disabled={isSaving} onclick={confirmAdjustment}>
+              Issue Adjustment
+            </button>
+          </div>
+        </shared-modal>
+      </template>
+    </template>
+
+    <template lwc:elseif={isPrintView}>
+      <div class="print-toolbar no-print">
+        <button type="button" class="btn btn--secondary" onclick={closePrintView}>← Back to Editor</button>
+        <button type="button" class="btn btn--primary" onclick={triggerBrowserPrint}>Print Invoice</button>
+      </div>
+      <article class="print-sheet card">
+        <header class="print-header">
+          <div>
+            <h2>{activeInvoice.hospital_legal_name}</h2>
+            <p class="muted">{activeInvoice.hospital_address}</p>
+            <p class="muted">Phone: {activeInvoice.hospital_phone} · Tax ID: {activeInvoice.hospital_tax_identifier}</p>
+          </div>
+          <div class="print-meta">
+            <h3>TAX INVOICE</h3>
+            <p><strong>No:</strong> {activeHeaderTitle}</p>
+            <p><strong>Status:</strong> {activeStatusLabel}</p>
+            <p><strong>Patient:</strong> {selectedPatientLabel}</p>
+          </div>
+        </header>
+        <table class="crm-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Description</th>
+              <th class="num">Qty</th>
+              <th class="num">Unit Price</th>
+              <th class="num">Discount</th>
+              <th class="num">Tax</th>
+              <th class="num">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={computedDraftLines} for:item="line">
+              <tr key={line.key}>
+                <td>{line.rowNumber}</td>
+                <td>{line.description_snapshot}</td>
+                <td class="num">{line.quantity}</td>
+                <td class="num">{line.unitPriceDisplay}</td>
+                <td class="num">{line.discount_amount}</td>
+                <td class="num">{line.taxAmountDisplay} ({line.taxRateDisplay})</td>
+                <td class="num">{line.lineTotalDisplay}</td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+        <div class="print-totals">
+          <p>Subtotal: <strong>{previewSubtotalDisplay}</strong></p>
+          <p>Discounts: <strong>- {previewDiscountDisplay}</strong></p>
+          <p>Tax Total: <strong>{previewTaxDisplay}</strong></p>
+          <p>Grand Total: <strong>{previewGrandTotalDisplay}</strong></p>
+          <p>Adjustments: <strong>{activeAdjustmentTotalDisplay}</strong></p>
+          <p class="print-net">Net Total: <strong>{activeNetTotalDisplay}</strong></p>
+        </div>
+      </article>
+    </template>
+  </section>
+</template>
