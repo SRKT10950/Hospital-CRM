@@ -1,8 +1,14 @@
 <template>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <div class={shellClass}>
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar-header">
-        <span class="brand-mark">Healthcare CRM</span>
+        <div class="brand-wrap">
+          <template lwc:if={logoUrl}>
+            <img src={logoUrl} alt={brandTitle} class="brand-logo" />
+          </template>
+          <span class="brand-mark">{brandTitle}</span>
+        </div>
         <button
           type="button"
           class="mobile-close-btn"
@@ -63,7 +69,7 @@
         </div>
       </header>
 
-      <main class="content">
+      <main id="main-content" tabindex="-1" class="content">
         <slot></slot>
       </main>
     </div>

@@ -256,6 +256,10 @@ export default class InvoicePage extends LightningElement {
     return this.activeInvoice.invoice_number || `Draft Invoice (${String(this.activeInvoice.id).slice(0, 8)})`;
   }
 
+  get activeInvoicePdfUrl() {
+    return this.activeInvoice ? `/api/v1/invoices/${this.activeInvoice.id}/pdf/` : '';
+  }
+
   get activeStatusTone() {
     if (!this.activeInvoice || this.activeInvoice.status === 'draft') return 'warning';
     return this.activeInvoice.status === 'posted' ? 'success' : 'danger';

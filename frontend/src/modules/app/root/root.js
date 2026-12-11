@@ -9,6 +9,7 @@ import {
 } from '../../../services/authService.js';
 import { getCurrentPath, navigate, subscribeRouteChange } from '../../../router/router.js';
 import { getVisibleRoutes, matchRoute } from '../../../router/routes.js';
+import { applyBrandingToDocument, fetchPublicBranding } from '../../../services/brandingService.js';
 
 export default class Root extends LightningElement {
   @track isBootstrapping = true;
@@ -21,6 +22,7 @@ export default class Root extends LightningElement {
   @track healthLoading = false;
   @track healthData = null;
   @track healthError = '';
+  @track branding = null;
 
   _unsubscribeRoute = null;
 
@@ -35,7 +37,18 @@ export default class Root extends LightningElement {
       this.loginError = 'Your session has expired. Please sign in again.';
     });
 
+    this.loadBranding();
     this.bootstrapSession();
+  }
+
+  async loadBranding() {
+    try {
+      const data = await fetchPublicBranding();
+      this.branding = data;
+      applyBrandingToDocument(data);
+    } catch {
+      // Non-fatal; fallback tokens remain active
+    }
   }
 
   disconnectedCallback() {
@@ -120,6 +133,10 @@ export default class Root extends LightningElement {
 
   get isPatientRecordRoute() {
     return this.activeRoute?.id === 'patient_record' && this.hasRouteAccess;
+  }
+
+  get isUsersRoute() {
+    return this.activeRoute?.id === 'users' && this.hasRouteAccess;
   }
 
   get isSettingsRoute() {

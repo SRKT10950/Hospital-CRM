@@ -10,13 +10,13 @@
             value={search}
             oninput={handleSearchInput}
           />
-          <select class="input" value={statusFilter} onchange={handleStatusFilterChange}>
+          <select class="input" onchange={handleStatusFilterChange}>
             <option value="">All Statuses</option>
             <option value="draft">Draft</option>
             <option value="posted">Posted</option>
             <option value="voided">Voided</option>
           </select>
-          <select class="input" value={sourceFilter} onchange={handleSourceFilterChange}>
+          <select class="input" onchange={handleSourceFilterChange}>
             <option value="">All Sources</option>
             <option value="opd">OPD Visit</option>
             <option value="ipd">IPD Admission</option>
@@ -99,6 +99,9 @@
             <button type="button" class="btn btn--secondary" onclick={openPrintView}>
               Printable View
             </button>
+            <a href={activeInvoicePdfUrl} target="_blank" rel="noopener noreferrer" class="btn btn--secondary">
+              Download A4 PDF
+            </a>
           </template>
           <template lwc:if={isDraft}>
             <template lwc:if={canManage}>
@@ -156,7 +159,6 @@
               <select
                 id="inv-source-type"
                 class="input"
-                value={sourceType}
                 disabled={isReadOnly}
                 onchange={handleSourceTypeChange}
               >
@@ -171,7 +173,6 @@
                 <select
                   id="inv-visit-select"
                   class="input"
-                  value={selectedVisitId}
                   disabled={isReadOnly}
                   onchange={handleVisitChange}
                 >
@@ -273,7 +274,6 @@
                     <select
                       class="input input--sm"
                       data-key={line.key}
-                      value={line.service_catalog}
                       disabled={isReadOnly}
                       onchange={handleLineServiceChange}
                     >
@@ -450,7 +450,7 @@
           <div class="form-stack">
             <div class="field">
               <label for="adj-type">Adjustment Type</label>
-              <select id="adj-type" class="input" value={adjustType} onchange={handleAdjustTypeChange}>
+              <select id="adj-type" class="input" onchange={handleAdjustTypeChange}>
                 <option value="credit_note">Credit Note (Reduce Balance)</option>
                 <option value="debit_note">Debit Note (Increase Balance)</option>
               </select>

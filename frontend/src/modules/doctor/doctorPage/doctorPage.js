@@ -63,10 +63,14 @@ export default class DoctorPage extends LightningElement {
 
   @track patientSummary = null;
   @track activeEncounter = null;
+  @track selectedVisitId = '';
+  @track hasUnsavedChanges = false;
   @track docForm = {
     chief_complaint: '',
+    allergies_snapshot: '',
     clinical_notes: '',
     diagnosis_summary: '',
+    orders_notes: '',
     follow_up_plan: '',
   };
 
@@ -122,6 +126,40 @@ export default class DoctorPage extends LightningElement {
 
   get encounterStatusTone() {
     return this.isEncounterFinalized ? 'success' : 'warning';
+  }
+
+  get isQueueTab() {
+    return this.activeTab === 'queue';
+  }
+
+  get hasActiveChart() {
+    return Boolean(this.patientSummary);
+  }
+
+  get queueItems() {
+    return (this.rows || []).map((r) => ({
+      ...r,
+      isSelected: r.id === this.selectedVisitId,
+      cardClass: r.id === this.selectedVisitId ? 'queue-item queue-item--active' : 'queue-item',
+      waitLabel: `${r.waiting_minutes ?? 0} min`,
+      visitTypeLabel: (r.visit_type || 'opd').toUpperCase(),
+    }));
+  }
+
+  get feeBadgeLabel() {
+    if (!this.activeEncounter) return '';
+    if (this.activeEncounter.is_free_revisit) {
+      return `FREE REVISIT (Policy v${this.activeEncounter.revisit_policy_version || 1} · Waived ${this.activeEncounter.revisit_waiver_amount})`;
+    }
+    return `Consultation Fee: ${this.activeEncounter.effective_consultation_fee}`;
+  }
+
+  get feeBadgeTone() {
+    return this.activeEncounter?.is_free_revisit ? 'success' : 'info';
+  }
+
+  get hasObservations() {
+    return Array.isArray(this.activeEncounter?.observations) && this.activeEncounter.observations.length > 0;
   }
 
   get hasRecentEncounters() {
@@ -187,17 +225,41 @@ export default class DoctorPage extends LightningElement {
   syncDocForm(enc) {
     this.docForm = {
       chief_complaint: enc?.chief_complaint || '',
+      allergies_snapshot: enc?.allergies_snapshot || '',
       clinical_notes: enc?.clinical_notes || '',
       diagnosis_summary: enc?.diagnosis_summary || '',
+      orders_notes: enc?.orders_notes || '',
       follow_up_plan: enc?.follow_up_plan || '',
     };
+    this.hasUnsavedChanges = false;
+  }
+
+  confirmDiscardIfDirty() {
+    if (this.hasUnsavedChanges && typeof window !== 'undefined' && typeof window.confirm === 'function') {
+      return window.confirm('You have unsaved consultation edits. Discard them and switch?');
+    }
+    return true;
+  }
+
+  async handleQueueSelect(event) {
+    const id = event.currentTarget.dataset.id;
+    if (id === this.selectedVisitId) return;
+    if (!this.confirmDiscardIfDirty()) return;
+    const row = this.rows.find((r) => r.id === id);
+    if (!row) return;
+    await this.openChartForRow(row);
   }
 
   async handleRowAction(event) {
     const id = event.detail.id;
+    if (!this.confirmDiscardIfDirty()) return;
     const row = this.rows.find((r) => r.id === id);
     if (!row) return;
+    await this.openChartForRow(row);
+  }
 
+  async openChartForRow(row) {
+    this.selectedVisitId = row.id;
     this.bannerMessage = '';
     try {
       this.patientSummary = await getAuthorizedPatientSummary(row.patient);
@@ -213,6 +275,7 @@ export default class DoctorPage extends LightningElement {
         this.syncDocForm(this.activeEncounter);
       } else {
         this.activeEncounter = null;
+        this.hasUnsavedChanges = false;
       }
     } catch (err) {
       this.bannerTone = 'error';
@@ -221,13 +284,17 @@ export default class DoctorPage extends LightningElement {
   }
 
   backToDashboard() {
+    if (!this.confirmDiscardIfDirty()) return;
     this.patientSummary = null;
     this.activeEncounter = null;
+    this.selectedVisitId = '';
+    this.hasUnsavedChanges = false;
     this.refreshAll();
   }
 
   handleDocInput(event) {
     this.docForm = { ...this.docForm, [event.target.name]: event.target.value };
+    this.hasUnsavedChanges = true;
   }
 
   async saveEncounterDraft() {

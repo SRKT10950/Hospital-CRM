@@ -1,12 +1,15 @@
 """API views for Invoices."""
 from django.db.models import Q
+from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from apps.core.audit import record_audit_event
 from apps.core.permissions import HasCRMPermission
-from apps.invoices.models import Invoice
+from apps.invoices.models import Invoice, InvoiceAdjustment
+from apps.invoices.pdf import render_adjustment_pdf, render_invoice_pdf
 from apps.invoices.serializers import (
     InvoiceAdjustmentCreateSerializer,
     InvoiceAdjustmentSerializer,
@@ -39,6 +42,8 @@ class InvoiceViewSet(viewsets.ModelViewSet):
         "post_invoice": ["invoices.post", "invoices.manage"],
         "void_invoice": ["invoices.void", "invoices.manage"],
         "adjustments": ["invoices.adjust", "invoices.manage"],
+        "pdf": "invoices.view",
+        "adjustment_pdf": "invoices.view",
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
 
@@ -162,3 +167,42 @@ class InvoiceViewSet(viewsets.ModelViewSet):
             request=request,
         )
         return Response(InvoiceAdjustmentSerializer(adjustment).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["get"], url_path="pdf")
+    def pdf(self, request, pk=None):
+        invoice = self.get_object()
+        reprint = request.query_params.get("reprint") in ("1", "true", "yes")
+        pdf_bytes = render_invoice_pdf(invoice, reprint=reprint)
+        record_audit_event(
+            action="invoice.pdf_downloaded",
+            resource_type="invoice",
+            resource_id=str(invoice.id),
+            actor=request.user,
+            request=request,
+            changed_fields={"reprint": reprint},
+        )
+        filename = f"{invoice.invoice_number or 'draft-invoice'}.pdf"
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return resp
+
+    @action(detail=True, methods=["get"], url_path=r"adjustments/(?P<adj_id>[^/.]+)/pdf")
+    def adjustment_pdf(self, request, pk=None, adj_id=None):
+        invoice = self.get_object()
+        adj = InvoiceAdjustment.objects.select_related("invoice__hospital", "invoice__patient", "issued_by").filter(
+            id=adj_id, invoice=invoice
+        ).first()
+        if adj is None:
+            raise NotFound("Invoice adjustment not found.")
+        reprint = request.query_params.get("reprint") in ("1", "true", "yes")
+        pdf_bytes = render_adjustment_pdf(adj, reprint=reprint)
+        record_audit_event(
+            action="invoice.adjustment_pdf_downloaded",
+            resource_type="invoice_adjustment",
+            resource_id=str(adj.id),
+            actor=request.user,
+            request=request,
+        )
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{adj.adjustment_number}.pdf"'
+        return resp

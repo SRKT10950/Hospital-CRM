@@ -7,12 +7,15 @@
 .dashboard-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
+  gap: 20px;
 }
+
+.dashboard-grid > .crm-card { min-height: 168px; padding: 24px; }
 
 .card-title {
   margin: 0 0 12px;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
+  letter-spacing: -0.015em;
   color: var(--color-text, #18232d);
 }
 

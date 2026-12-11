@@ -34,6 +34,7 @@ export default {
       targets: [
         { src: 'index.html', dest: 'dist' },
         { src: 'styles/*', dest: 'dist/styles' },
+        { src: 'public/*', dest: 'dist' },
       ],
     }),
   ],

@@ -3,7 +3,14 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
-from apps.ipd.models import BedAssignment, IPDAdmission, IPDDailyCharge, IPDTransfer
+from apps.ipd.models import (
+    BedAssignment,
+    IPDAdmission,
+    IPDDailyCharge,
+    IPDTransfer,
+    IPDVitalSign,
+    IPDVitalSignAmendment,
+)
 
 
 class BedAssignmentSerializer(serializers.ModelSerializer):
@@ -141,4 +148,76 @@ class IPDCaptureChargeSerializer(serializers.Serializer):
 
 
 class IPDCancelSerializer(serializers.Serializer):
+    reason = serializers.CharField()
+
+
+class IPDVitalSignAmendmentSerializer(serializers.ModelSerializer):
+    amended_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = IPDVitalSignAmendment
+        fields = [
+            "id",
+            "version_number",
+            "previous_value_numeric",
+            "previous_systolic",
+            "previous_diastolic",
+            "previous_unit",
+            "previous_note",
+            "reason",
+            "amended_by_name",
+            "amended_at",
+        ]
+
+    def get_amended_by_name(self, obj) -> str:
+        return obj.amended_by.get_full_name() or obj.amended_by.username if obj.amended_by else ""
+
+
+class IPDVitalSignSerializer(serializers.ModelSerializer):
+    recorded_by_name = serializers.SerializerMethodField()
+    data_type = serializers.CharField(source="vital_definition.data_type", read_only=True)
+    amendments = IPDVitalSignAmendmentSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = IPDVitalSign
+        fields = [
+            "id",
+            "patient",
+            "admission",
+            "vital_definition",
+            "vital_code_snapshot",
+            "vital_label_snapshot",
+            "data_type",
+            "value_numeric",
+            "systolic_value",
+            "diastolic_value",
+            "unit_snapshot",
+            "ucum_code_snapshot",
+            "effective_at",
+            "recorded_by_name",
+            "note",
+            "version",
+            "amendments",
+        ]
+
+    def get_recorded_by_name(self, obj) -> str:
+        return obj.recorded_by.get_full_name() or obj.recorded_by.username if obj.recorded_by else ""
+
+
+class IPDVitalSignCreateSerializer(serializers.Serializer):
+    vital_definition = serializers.UUIDField()
+    value_numeric = serializers.DecimalField(max_digits=10, decimal_places=3, required=False, allow_null=True)
+    systolic_value = serializers.DecimalField(max_digits=8, decimal_places=2, required=False, allow_null=True)
+    diastolic_value = serializers.DecimalField(max_digits=8, decimal_places=2, required=False, allow_null=True)
+    unit = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
+    effective_at = serializers.DateTimeField(required=False, allow_null=True)
+    note = serializers.CharField(required=False, allow_blank=True, default="")
+
+
+class IPDVitalSignAmendSerializer(serializers.Serializer):
+    value_numeric = serializers.DecimalField(max_digits=10, decimal_places=3, required=False, allow_null=True)
+    systolic_value = serializers.DecimalField(max_digits=8, decimal_places=2, required=False, allow_null=True)
+    diastolic_value = serializers.DecimalField(max_digits=8, decimal_places=2, required=False, allow_null=True)
+    unit = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
+    note = serializers.CharField(required=False, allow_blank=True, default=None, allow_null=True)
     reason = serializers.CharField()

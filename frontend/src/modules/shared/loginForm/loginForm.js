@@ -1,12 +1,28 @@
 import { LightningElement, api, track } from 'lwc';
 
 export default class LoginForm extends LightningElement {
+  @api branding = null;
   @api isSubmitting = false;
   @api errorMessage = '';
 
   @track username = '';
   @track password = '';
   @track localError = '';
+
+  get brandName() {
+    return this.branding?.short_name || this.branding?.display_name || 'Healthcare CRM';
+  }
+
+  get logoUrl() {
+    return this.branding?.logo_url || '';
+  }
+
+  get pageStyle() {
+    if (this.branding?.login_background_url) {
+      return `background-image: linear-gradient(rgb(18 56 78 / 65%), rgb(18 56 78 / 65%)), url('${this.branding.login_background_url}'); background-size: cover; background-position: center;`;
+    }
+    return '';
+  }
 
   get displayError() {
     return this.localError || this.errorMessage;

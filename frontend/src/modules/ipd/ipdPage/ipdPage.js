@@ -8,15 +8,19 @@ import {
 } from '../../../services/toastService.js';
 import { listCatalogServices } from '../../../services/invoiceService.js';
 import {
+  amendAdmissionVital,
   captureDailyCharge,
   confirmAdmission,
   createAdmission,
   flattenAvailableBeds,
   getAdmission,
   getBedAvailability,
+  listAdmissionVitals,
   listAdmissions,
   listDoctors,
+  listVitalDefinitions,
   markDischargeReady,
+  recordAdmissionVital,
   transferBed,
 } from '../../../services/ipdService.js';
 
@@ -57,6 +61,20 @@ export default class IpdPage extends LightningElement {
   chargeQuantity = '1.00';
   chargeDate = new Date().toISOString().slice(0, 10);
   chargeNotes = '';
+
+  // Vital signs & trends
+  vitalDefinitions = [];
+  vitals = [];
+  showVitalModal = false;
+  vitalDefId = '';
+  vitalValue = '';
+  vitalSystolic = '';
+  vitalDiastolic = '';
+  vitalUnit = '';
+  vitalNote = '';
+  showAmendVitalModal = false;
+  amendVitalId = '';
+  amendVitalReason = '';
 
   connectedCallback() {
     this.loadInitialData();
@@ -177,12 +195,36 @@ export default class IpdPage extends LightningElement {
 
   async loadCatalogs() {
     try {
-      const [docRes, svcRes] = await Promise.all([listDoctors(), listCatalogServices()]);
+      const [docRes, svcRes, vitRes] = await Promise.all([
+        listDoctors(),
+        listCatalogServices(),
+        listVitalDefinitions(),
+      ]);
       this.doctors = docRes?.results || docRes || [];
       this.services = svcRes?.results || svcRes || [];
+      this.vitalDefinitions = vitRes?.results || vitRes || [];
     } catch {
       // Non-fatal
     }
+  }
+
+  get selectedVitalDef() {
+    return this.vitalDefinitions.find((d) => d.id === this.vitalDefId) || null;
+  }
+
+  get isBpVital() {
+    return this.selectedVitalDef?.data_type === 'bp_pair';
+  }
+
+  get formattedVitals() {
+    return this.vitals.map((v) => ({
+      ...v,
+      valueDisplay:
+        v.data_type === 'bp_pair'
+          ? `${v.systolic_value}/${v.diastolic_value} ${v.unit_snapshot}`
+          : `${v.value_numeric} ${v.unit_snapshot}`,
+      effectiveDisplay: v.effective_at ? new Date(v.effective_at).toLocaleString() : '',
+    }));
   }
 
   handleSearchInput(event) {
@@ -249,7 +291,9 @@ export default class IpdPage extends LightningElement {
     this.clearBanner();
     this.isLoading = true;
     try {
-      this.activeAdmission = await getAdmission(id);
+      const [adm, vitRes] = await Promise.all([getAdmission(id), listAdmissionVitals(id)]);
+      this.activeAdmission = adm;
+      this.vitals = vitRes?.results || [];
       this.viewMode = 'detail';
     } catch (err) {
       this.setBanner(err.message || 'Failed to load admission details.', 'danger');
@@ -379,6 +423,111 @@ export default class IpdPage extends LightningElement {
       this.setBanner('Admission marked as Discharge Ready.', 'success');
     } catch (err) {
       this.setBanner(err.message || 'Failed to update status.', 'danger');
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  openVitalModal() {
+    const first = this.vitalDefinitions[0];
+    this.vitalDefId = first?.id || '';
+    this.vitalUnit = first?.default_unit || '';
+    this.vitalValue = '';
+    this.vitalSystolic = '';
+    this.vitalDiastolic = '';
+    this.vitalNote = '';
+    this.showVitalModal = true;
+  }
+
+  closeVitalModal() {
+    this.showVitalModal = false;
+  }
+
+  handleVitalDefChange(event) {
+    this.vitalDefId = event.target.value;
+    const def = this.selectedVitalDef;
+    this.vitalUnit = def?.default_unit || '';
+  }
+
+  handleVitalField(event) {
+    const field = event.currentTarget.dataset.field;
+    this[field] = event.target.value;
+  }
+
+  async submitVital() {
+    if (!this.vitalDefId) {
+      this.setBanner('Select a vital sign type.', 'danger');
+      return;
+    }
+    this.isSaving = true;
+    try {
+      const payload = {
+        vital_definition: this.vitalDefId,
+        unit: this.vitalUnit.trim(),
+        note: this.vitalNote.trim(),
+      };
+      if (this.isBpVital) {
+        payload.systolic_value = this.vitalSystolic;
+        payload.diastolic_value = this.vitalDiastolic;
+      } else {
+        payload.value_numeric = this.vitalValue;
+      }
+      await recordAdmissionVital(this.activeAdmission.id, payload);
+      const vitRes = await listAdmissionVitals(this.activeAdmission.id);
+      this.vitals = vitRes?.results || [];
+      this.showVitalModal = false;
+      this.setBanner('Vital sign recorded.', 'success');
+    } catch (err) {
+      this.setBanner(err.message || 'Failed to record vital sign.', 'danger');
+    } finally {
+      this.isSaving = false;
+    }
+  }
+
+  openAmendVitalModal(event) {
+    const id = event.currentTarget.dataset.id;
+    const v = this.vitals.find((item) => item.id === id);
+    if (!v) return;
+    this.amendVitalId = v.id;
+    this.vitalDefId = v.vital_definition;
+    this.vitalValue = v.value_numeric || '';
+    this.vitalSystolic = v.systolic_value || '';
+    this.vitalDiastolic = v.diastolic_value || '';
+    this.vitalUnit = v.unit_snapshot || '';
+    this.vitalNote = v.note || '';
+    this.amendVitalReason = '';
+    this.showAmendVitalModal = true;
+  }
+
+  closeAmendVitalModal() {
+    this.showAmendVitalModal = false;
+  }
+
+  async submitAmendVital() {
+    if (!this.amendVitalReason.trim()) {
+      this.setBanner('Amendment reason is required.', 'danger');
+      return;
+    }
+    this.isSaving = true;
+    try {
+      const payload = {
+        unit: this.vitalUnit.trim(),
+        note: this.vitalNote.trim(),
+        reason: this.amendVitalReason.trim(),
+      };
+      if (this.isBpVital) {
+        payload.systolic_value = this.vitalSystolic;
+        payload.diastolic_value = this.vitalDiastolic;
+      } else {
+        payload.value_numeric = this.vitalValue;
+      }
+      await amendAdmissionVital(this.amendVitalId, payload);
+      const vitRes = await listAdmissionVitals(this.activeAdmission.id);
+      this.vitals = vitRes?.results || [];
+      this.showAmendVitalModal = false;
+      this.setBanner('Vital sign amended.', 'success');
+    } catch (err) {
+      this.setBanner(err.message || 'Failed to amend vital sign.', 'danger');
     } finally {
       this.isSaving = false;
     }

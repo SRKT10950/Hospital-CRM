@@ -1,37 +1,14 @@
 @import url("./tokens.css");
 
-* { box-sizing: border-box; }
-html, body { margin: 0; min-height: 100%; font-family: var(--font-sans); color: var(--color-text); background: var(--color-canvas); }
+*, *::before, *::after { box-sizing: border-box; }
+html { min-width: 320px; min-height: 100%; background: var(--color-canvas); }
+body { margin: 0; min-height: 100vh; font-family: var(--font-sans); color: var(--color-text); background: var(--color-canvas); -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; }
 button { cursor: pointer; }
-:focus-visible { outline: 3px solid rgb(31 102 136 / 28%); outline-offset: 2px; }
-.crm-shell { min-height: 100vh; display: grid; grid-template-columns: 248px minmax(0, 1fr); }
-.crm-sidebar { background: #12384e; color: white; padding: 20px 14px; }
-.crm-main { min-width: 0; }
-.crm-topbar { height: 64px; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
-.crm-content { padding: 24px; max-width: 1600px; margin: 0 auto; }
-.crm-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); box-shadow: var(--shadow-card); padding: 18px; }
-.crm-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
-.crm-field { display: grid; gap: 6px; min-width: 0; }
-.crm-field label { color: var(--color-muted); font-size: .875rem; font-weight: 600; }
-.crm-field input, .crm-field select, .crm-field textarea { width: 100%; min-height: 40px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px 10px; background: white; color: var(--color-text); }
-.crm-button { border: 0; border-radius: var(--radius-sm); padding: 10px 16px; background: var(--color-brand-600); color: white; font-weight: 600; }
-.crm-button--secondary { background: var(--color-brand-100); color: var(--color-brand-700); }
-.crm-table-wrap { width: 100%; overflow: auto; background: white; border: 1px solid var(--color-border); border-radius: var(--radius-md); }
-.crm-table { width: 100%; border-collapse: collapse; min-width: 720px; }
-.crm-table th, .crm-table td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--color-border); }
-.crm-table th { background: #f7fafb; color: var(--color-muted); font-size: .82rem; }
-.crm-muted { color: var(--color-muted); }
-.crm-status { display: inline-flex; border-radius: 999px; padding: 3px 9px; background: var(--color-brand-100); color: var(--color-brand-700); font-size: .78rem; font-weight: 650; }
-@media (max-width: 900px) {
-  .crm-shell { grid-template-columns: 1fr; }
-  .crm-sidebar { display: none; }
-  .crm-content { padding: 16px; }
-  .crm-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-}
-@media (max-width: 560px) {
-  .crm-topbar { padding: 0 14px; }
-  .crm-content { padding: 12px; }
-  .crm-grid { display: block; }
-  .crm-card { margin-bottom: 12px; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--color-focus-ring); outline-offset: 2px; }
+::selection { color: var(--color-brand-700); background: #cdebe4; }
+@media (prefers-reduced-motion: no-preference) {
+  *, *::before, *::after { scroll-behavior: smooth; }
+  button, a, input, select { transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease; }
 }

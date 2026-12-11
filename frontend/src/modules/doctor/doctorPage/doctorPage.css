@@ -76,6 +76,72 @@
   align-items: start;
 }
 
+.doc-split-layout {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 960px) {
+  .doc-split-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.queue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.queue-item {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border, #d9e1e7);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--color-surface, #ffffff);
+  display: grid;
+  gap: 4px;
+}
+
+.queue-item--active {
+  border-color: var(--color-brand-600, #1f6688);
+  background: var(--color-brand-100, #e8f2f7);
+}
+
+.queue-top,
+.queue-meta,
+.doc-badges {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.queue-meta {
+  font-size: 0.82rem;
+  color: var(--color-muted, #667784);
+}
+
+.vitals-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vital-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--color-brand-100, #e8f2f7);
+  font-size: 0.84rem;
+}
+
 .card {
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #d9e1e7);

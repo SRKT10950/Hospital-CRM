@@ -11,12 +11,24 @@ class HospitalProfile(BaseModel):
     code = models.CharField(max_length=40, unique=True)
     legal_name = models.CharField(max_length=200)
     display_name = models.CharField(max_length=200)
+    short_name = models.CharField(max_length=60, blank=True)
+    browser_title = models.CharField(max_length=120, blank=True)
     registration_number = models.CharField(max_length=100, blank=True)
     tax_identifier = models.CharField(max_length=100, blank=True)
+    gstin = models.CharField(max_length=20, blank=True)
     phone = models.CharField(max_length=32, blank=True)
     email = models.EmailField(blank=True)
     address = models.TextField(blank=True)
+    timezone = models.CharField(max_length=64, default="Asia/Kolkata")
     currency = models.CharField(max_length=10, default="INR")
+    primary_color = models.CharField(max_length=20, default="#1f6688")
+    secondary_color = models.CharField(max_length=20, default="#174b68")
+    accent_color = models.CharField(max_length=20, default="#167d78")
+    pdf_header_text = models.TextField(blank=True)
+    pdf_footer_text = models.TextField(blank=True)
+    logo_storage_key = models.CharField(max_length=255, blank=True)
+    favicon_storage_key = models.CharField(max_length=255, blank=True)
+    login_bg_storage_key = models.CharField(max_length=255, blank=True)
     patient_inactivity_years = models.PositiveSmallIntegerField(default=2)
     is_active = models.BooleanField(default=True, db_index=True)
 
@@ -58,6 +70,14 @@ class DoctorProfile(BaseModel):
     full_name = models.CharField(max_length=150)
     specialization = models.CharField(max_length=120, blank=True)
     consultation_fee = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    revisit_duration = models.PositiveIntegerField(default=0)
+    revisit_unit = models.CharField(
+        max_length=16,
+        choices=[("days", "Days"), ("weeks", "Weeks"), ("months", "Months")],
+        default="days",
+    )
+    revisit_effective_date = models.DateField(null=True, blank=True)
+    revisit_policy_version = models.PositiveIntegerField(default=1)
     is_active = models.BooleanField(default=True, db_index=True)
 
     class Meta:
@@ -214,3 +234,30 @@ class ConfigurableStatus(BaseModel):
 
     def __str__(self) -> str:
         return f"{self.domain}:{self.code}"
+
+
+class VitalSignDefinition(BaseModel):
+    DATA_TYPE_CHOICES = [
+        ("decimal", "Decimal"),
+        ("integer", "Integer"),
+        ("bp_pair", "Blood Pressure (Systolic/Diastolic)"),
+    ]
+
+    code = models.CharField(max_length=40, unique=True)
+    label = models.CharField(max_length=120)
+    data_type = models.CharField(max_length=20, choices=DATA_TYPE_CHOICES, default="decimal")
+    default_unit = models.CharField(max_length=32)
+    allowed_units = models.JSONField(default=list, blank=True)
+    ucum_code = models.CharField(max_length=40, blank=True)
+    precision = models.PositiveSmallIntegerField(default=1)
+    min_value = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    max_value = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    loinc_code = models.CharField(max_length=40, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        db_table = "vital_sign_definition"
+        ordering = ["label"]
+
+    def __str__(self) -> str:
+        return f"{self.code} ({self.default_unit})"

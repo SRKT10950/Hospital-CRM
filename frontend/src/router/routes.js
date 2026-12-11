@@ -62,6 +62,12 @@ export const ROUTES = [
     requiredPermission: 'patient_record.view',
   },
   {
+    id: 'users',
+    path: '/users',
+    label: 'Users & Roles',
+    requiredPermission: 'accounts.view',
+  },
+  {
     id: 'settings',
     path: '/settings',
     label: 'System Settings',

@@ -1,4 +1,6 @@
 """OPD models: OPDEncounter, ClinicalObservation, ClinicalNoteVersion."""
+from decimal import Decimal
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
@@ -29,6 +31,21 @@ class OPDEncounter(BaseModel):
     diagnosis_summary = models.TextField(blank=True)
     follow_up_at = models.DateTimeField(null=True, blank=True)
     follow_up_plan = models.TextField(blank=True)
+    allergies_snapshot = models.TextField(blank=True)
+    orders_notes = models.TextField(blank=True)
+    original_consultation_fee = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    revisit_waiver_amount = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    effective_consultation_fee = models.DecimalField(max_digits=12, decimal_places=2, default=Decimal("0.00"))
+    is_free_revisit = models.BooleanField(default=False)
+    revisit_policy_version = models.PositiveIntegerField(default=1)
+    anchor_encounter = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="free_revisits",
+    )
+    fee_override_reason = models.CharField(max_length=255, blank=True)
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default="in_progress", db_index=True)
     finalized_at = models.DateTimeField(null=True, blank=True)
     finalized_by = models.ForeignKey(

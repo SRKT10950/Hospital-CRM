@@ -2,6 +2,7 @@
 from datetime import date
 
 from django.db.models import Q
+from django.http import HttpResponse
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -10,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.billing.models import Payment, Refund
+from apps.invoices.pdf import render_payment_receipt_pdf, render_refund_pdf
 from apps.billing.serializers import (
     PaymentAllocateSerializer,
     PaymentCallbackSerializer,
@@ -45,6 +47,7 @@ class PaymentViewSet(viewsets.ModelViewSet):
         "retrieve": "billing.view",
         "create": "billing.collect",
         "allocate": "billing.collect",
+        "pdf": "billing.view",
     }
     http_method_names = ["get", "post", "head", "options"]
 
@@ -151,6 +154,25 @@ class PaymentViewSet(viewsets.ModelViewSet):
             status=status.HTTP_200_OK if duplicate else status.HTTP_201_CREATED,
         )
 
+    @action(detail=True, methods=["get"], url_path="pdf")
+    def pdf(self, request, pk=None):
+        payment = self.get_object()
+        advance_voucher = request.query_params.get("advance_voucher") in ("1", "true", "yes")
+        reprint = request.query_params.get("reprint") in ("1", "true", "yes")
+        pdf_bytes = render_payment_receipt_pdf(payment, advance_voucher=advance_voucher, reprint=reprint)
+        record_audit_event(
+            action="billing.receipt_pdf_downloaded",
+            resource_type="payment",
+            resource_id=str(payment.id),
+            actor=request.user,
+            request=request,
+            changed_fields={"advance_voucher": advance_voucher, "reprint": reprint},
+        )
+        receipt_no = payment.receipt.receipt_number if hasattr(payment, "receipt") else str(payment.id)[:12]
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{receipt_no}.pdf"'
+        return resp
+
 
 class RefundViewSet(viewsets.ModelViewSet):
     """Refund request, approval, and rejection workflow."""
@@ -162,6 +184,7 @@ class RefundViewSet(viewsets.ModelViewSet):
         "create": "billing.refund_request",
         "approve": "billing.refund_approve",
         "reject": "billing.refund_approve",
+        "pdf": "billing.view",
     }
     http_method_names = ["get", "post", "head", "options"]
 
@@ -203,6 +226,22 @@ class RefundViewSet(viewsets.ModelViewSet):
         refund = approve_refund(refund_id=self.get_object().id, actor=request.user, request=request)
         return Response(RefundSerializer(refund).data)
 
+    @action(detail=True, methods=["get"], url_path="pdf")
+    def pdf(self, request, pk=None):
+        refund = self.get_object()
+        reprint = request.query_params.get("reprint") in ("1", "true", "yes")
+        pdf_bytes = render_refund_pdf(refund, reprint=reprint)
+        record_audit_event(
+            action="billing.refund_pdf_downloaded",
+            resource_type="refund",
+            resource_id=str(refund.id),
+            actor=request.user,
+            request=request,
+        )
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{refund.refund_number}.pdf"'
+        return resp
+
     @action(detail=True, methods=["post"], url_path="reject")
     def reject(self, request, pk=None):
         serializer = RefundRejectSerializer(data=request.data)
@@ -214,6 +253,22 @@ class RefundViewSet(viewsets.ModelViewSet):
             request=request,
         )
         return Response(RefundSerializer(refund).data)
+
+    @action(detail=True, methods=["get"], url_path="pdf")
+    def pdf(self, request, pk=None):
+        refund = self.get_object()
+        reprint = request.query_params.get("reprint") in ("1", "true", "yes")
+        pdf_bytes = render_refund_pdf(refund, reprint=reprint)
+        record_audit_event(
+            action="billing.refund_pdf_downloaded",
+            resource_type="refund",
+            resource_id=str(refund.id),
+            actor=request.user,
+            request=request,
+        )
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{refund.refund_number}.pdf"'
+        return resp
 
 
 class PatientBalanceView(APIView):

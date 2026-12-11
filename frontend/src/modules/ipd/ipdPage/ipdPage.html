@@ -110,6 +110,9 @@
             <button type="button" class="btn btn--secondary" onclick={openChargeModal}>
               + Capture Charge
             </button>
+            <button type="button" class="btn btn--secondary" onclick={openVitalModal}>
+              + Record Vital
+            </button>
           </template>
           <template lwc:if={canMarkDischargeReady}>
             <button type="button" class="btn btn--primary" disabled={isSaving} onclick={handleDischargeReady}>
@@ -148,6 +151,43 @@
                 <td class="num">{chg.unit_price_snapshot}</td>
                 <td class="num"><strong>{chg.line_total}</strong></td>
                 <td>{chg.status}</td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Vital Signs &amp; Chronological Trends</h3>
+        <table class="crm-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Vital</th>
+              <th>Reading (Preserved Unit)</th>
+              <th>Recorded By</th>
+              <th>Note</th>
+              <th lwc:if={canTransferOrCharge}>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={formattedVitals} for:item="v">
+              <tr key={v.id}>
+                <td>{v.effectiveDisplay}</td>
+                <td>{v.vital_label_snapshot}</td>
+                <td><strong>{v.valueDisplay}</strong></td>
+                <td>{v.recorded_by_name}</td>
+                <td>{v.note}</td>
+                <td lwc:if={canTransferOrCharge}>
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm"
+                    data-id={v.id}
+                    onclick={openAmendVitalModal}
+                  >
+                    Amend
+                  </button>
+                </td>
               </tr>
             </template>
           </tbody>
@@ -336,6 +376,83 @@
           <button type="button" class="btn btn--secondary" onclick={closeChargeModal}>Cancel</button>
           <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitCharge}>
             Capture Charge
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+    <template lwc:if={showVitalModal}>
+      <shared-modal open={showVitalModal} title="Record IPD Vital Sign" onclose={closeVitalModal}>
+        <div class="form-stack">
+          <div class="field">
+            <label for="vit-def">Vital Sign</label>
+            <select id="vit-def" class="input" onchange={handleVitalDefChange}>
+              <template for:each={vitalDefinitions} for:item="vd">
+                <option key={vd.id} value={vd.id}>{vd.label} ({vd.default_unit})</option>
+              </template>
+            </select>
+          </div>
+          <template lwc:if={isBpVital}>
+            <div class="field">
+              <label for="vit-sys">Systolic BP</label>
+              <input id="vit-sys" type="number" step="0.01" class="input" data-field="vitalSystolic" value={vitalSystolic} oninput={handleVitalField} />
+            </div>
+            <div class="field">
+              <label for="vit-dia">Diastolic BP</label>
+              <input id="vit-dia" type="number" step="0.01" class="input" data-field="vitalDiastolic" value={vitalDiastolic} oninput={handleVitalField} />
+            </div>
+          </template>
+          <template lwc:else>
+            <div class="field">
+              <label for="vit-val">Value</label>
+              <input id="vit-val" type="number" step="0.01" class="input" data-field="vitalValue" value={vitalValue} oninput={handleVitalField} />
+            </div>
+          </template>
+          <div class="field">
+            <label for="vit-unit">Unit</label>
+            <input id="vit-unit" type="text" class="input" data-field="vitalUnit" value={vitalUnit} oninput={handleVitalField} />
+          </div>
+          <div class="field">
+            <label for="vit-note">Note</label>
+            <input id="vit-note" type="text" class="input" data-field="vitalNote" value={vitalNote} oninput={handleVitalField} />
+          </div>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeVitalModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitVital}>
+            Save Vital
+          </button>
+        </div>
+      </shared-modal>
+    </template>
+
+    <template lwc:if={showAmendVitalModal}>
+      <shared-modal open={showAmendVitalModal} title="Amend Vital Reading" onclose={closeAmendVitalModal}>
+        <div class="form-stack">
+          <template lwc:if={isBpVital}>
+            <div class="field">
+              <label for="am-sys">Systolic BP</label>
+              <input id="am-sys" type="number" step="0.01" class="input" data-field="vitalSystolic" value={vitalSystolic} oninput={handleVitalField} />
+            </div>
+            <div class="field">
+              <label for="am-dia">Diastolic BP</label>
+              <input id="am-dia" type="number" step="0.01" class="input" data-field="vitalDiastolic" value={vitalDiastolic} oninput={handleVitalField} />
+            </div>
+          </template>
+          <template lwc:else>
+            <div class="field">
+              <label for="am-val">Value</label>
+              <input id="am-val" type="number" step="0.01" class="input" data-field="vitalValue" value={vitalValue} oninput={handleVitalField} />
+            </div>
+          </template>
+          <div class="field">
+            <label for="am-vit-reason">Amendment Reason</label>
+            <input id="am-vit-reason" type="text" class="input" data-field="amendVitalReason" value={amendVitalReason} oninput={handleVitalField} />
+          </div>
+        </div>
+        <div slot="footer" class="modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeAmendVitalModal}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isSaving} onclick={submitAmendVital}>
+            Save Amendment
           </button>
         </div>
       </shared-modal>

@@ -20,30 +20,30 @@
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
-  border-left: 4px solid #0284c7;
-  background: #ffffff;
-  color: #0f172a;
+  box-shadow: var(--shadow-overlay, 0 10px 25px rgba(15, 23, 42, 0.16));
+  border-left: 4px solid var(--color-info, #0284c7);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #0f172a);
 }
 
 .toast--success {
-  border-left-color: #16a34a;
-  background: #f0fdf4;
+  border-left-color: var(--color-success, #16a34a);
+  background: var(--color-success-bg, #f0fdf4);
 }
 
 .toast--error {
-  border-left-color: #dc2626;
-  background: #fef2f2;
+  border-left-color: var(--color-danger, #dc2626);
+  background: var(--color-danger-bg, #fef2f2);
 }
 
 .toast--warning {
-  border-left-color: #d97706;
-  background: #fffbeb;
+  border-left-color: var(--color-warning, #d97706);
+  background: var(--color-warning-bg, #fffbeb);
 }
 
 .toast--info {
-  border-left-color: #0284c7;
-  background: #f0f9ff;
+  border-left-color: var(--color-info, #0284c7);
+  background: var(--color-info-bg, #f0f9ff);
 }
 
 .toast-body {

@@ -1,6 +1,7 @@
 """Serializers for OPD Encounters."""
 from decimal import Decimal
 
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.opd.models import ClinicalNoteVersion, ClinicalObservation, OPDEncounter
@@ -71,6 +72,8 @@ class OPDEncounterUpdateSerializer(serializers.ModelSerializer):
             "diagnosis_summary",
             "follow_up_at",
             "follow_up_plan",
+            "allergies_snapshot",
+            "orders_notes",
         ]
 
 
@@ -108,6 +111,15 @@ class OPDEncounterDetailSerializer(serializers.ModelSerializer):
             "diagnosis_summary",
             "follow_up_at",
             "follow_up_plan",
+            "allergies_snapshot",
+            "orders_notes",
+            "original_consultation_fee",
+            "revisit_waiver_amount",
+            "effective_consultation_fee",
+            "is_free_revisit",
+            "revisit_policy_version",
+            "anchor_encounter",
+            "fee_override_reason",
             "status",
             "finalized_at",
             "observations",
@@ -125,6 +137,11 @@ class OPDEncounterAmendSerializer(serializers.Serializer):
     amendment_reason = serializers.CharField(max_length=1000, allow_blank=False, trim_whitespace=True)
 
 
+class OPDFeeOverrideSerializer(serializers.Serializer):
+    effective_consultation_fee = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=Decimal("0.00"))
+    reason = serializers.CharField(max_length=255, allow_blank=False, trim_whitespace=True)
+
+
 class OPDQueueItemSerializer(serializers.ModelSerializer):
     patient_mrn = serializers.CharField(source="patient.mrn", read_only=True)
     patient_name = serializers.CharField(source="patient.legal_name", read_only=True)
@@ -132,6 +149,8 @@ class OPDQueueItemSerializer(serializers.ModelSerializer):
     doctor_name = serializers.CharField(source="assigned_doctor.full_name", read_only=True, default="")
     encounter_id = serializers.SerializerMethodField()
     encounter_status = serializers.SerializerMethodField()
+    waiting_minutes = serializers.SerializerMethodField()
+    appointment_scheduled_at = serializers.DateTimeField(source="appointment.scheduled_at", read_only=True, default=None)
 
     class Meta:
         model = Visit
@@ -139,8 +158,12 @@ class OPDQueueItemSerializer(serializers.ModelSerializer):
             "id",
             "visit_number",
             "visit_date",
+            "visit_type",
             "token_number",
             "status",
+            "check_in_at",
+            "appointment_scheduled_at",
+            "waiting_minutes",
             "patient",
             "patient_mrn",
             "patient_name",
@@ -160,3 +183,9 @@ class OPDQueueItemSerializer(serializers.ModelSerializer):
     def get_encounter_status(self, obj: Visit):
         enc = getattr(obj, "opd_encounter", None)
         return enc.status if enc else None
+
+    def get_waiting_minutes(self, obj: Visit) -> int:
+        if not obj.check_in_at:
+            return 0
+        delta = timezone.now() - obj.check_in_at
+        return max(0, int(delta.total_seconds() // 60))

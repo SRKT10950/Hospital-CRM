@@ -19,7 +19,7 @@ class HasCRMPermission(BasePermission):
             required = permission_map.get(action)
 
         if not required:
-            return True
+            return bool(getattr(view, "allow_authenticated_without_permission", False))
 
         if isinstance(required, (list, tuple, set)):
             return any(user.has_crm_permission(code) for code in required)

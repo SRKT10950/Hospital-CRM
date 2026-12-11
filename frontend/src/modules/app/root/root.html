@@ -8,6 +8,7 @@
 
   <template lwc:elseif={isUnauthenticated}>
     <shared-login-form
+      branding={branding}
       is-submitting={isLoggingIn}
       error-message={loginError}
       onlogin={handleLogin}
@@ -20,6 +21,7 @@
       current-path={currentPath}
       page-title={pageTitle}
       user={user}
+      branding={branding}
       is-logging-out={isLoggingOut}
       onnavigate={handleNavigate}
       onlogout={handleLogout}
@@ -86,6 +88,10 @@
 
       <template lwc:elseif={isPatientRecordRoute}>
         <records-patient-record-page user={user}></records-patient-record-page>
+      </template>
+
+      <template lwc:elseif={isUsersRoute}>
+        <accounts-users-page user={user}></accounts-users-page>
       </template>
 
       <template lwc:elseif={isSettingsRoute}>

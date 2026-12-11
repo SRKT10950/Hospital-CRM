@@ -1,0 +1,2 @@
+# Vital observations
+Use UCUM codes where possible: temperature Cel or [degF], heart/respiratory rate /min, oxygen saturation %, BP mm[Hg], weight kg, height cm. Preserve original units and values; conversions must be explicit and tested. Clinical ranges require clinician approval. Map observations to ABDM FHIR vital-sign profiles when interoperability is required: https://nrces.in/ndhm/fhir/r4/ .

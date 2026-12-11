@@ -128,6 +128,10 @@ export default class BillingPage extends LightningElement {
     return Boolean(m?.requires_reference);
   }
 
+  get selectedReceiptPdfUrl() {
+    return this.selectedPayment ? `/api/v1/billing/payments/${this.selectedPayment.id}/pdf/` : '';
+  }
+
   get openInvoicesRows() {
     return (this.balanceSummary?.open_invoices || []).map((inv) => ({
       ...inv,

@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.core.audit import record_audit_event
 from apps.core.permissions import HasCRMPermission
-from apps.ipd.models import IPDAdmission
+from apps.ipd.models import IPDAdmission, IPDVitalSign
 from apps.ipd.serializers import (
     IPDAdmissionCreateSerializer,
     IPDAdmissionDetailSerializer,
@@ -17,6 +17,9 @@ from apps.ipd.serializers import (
     IPDConfirmSerializer,
     IPDDailyChargeSerializer,
     IPDTransferCreateSerializer,
+    IPDVitalSignAmendSerializer,
+    IPDVitalSignCreateSerializer,
+    IPDVitalSignSerializer,
 )
 from apps.ipd.services import (
     cancel_admission,
@@ -27,6 +30,7 @@ from apps.ipd.services import (
     mark_discharge_ready,
     transfer_bed,
 )
+from apps.ipd.vitals_services import amend_ipd_vital, record_ipd_vital, to_fhir_observation
 
 
 class IPDAdmissionViewSet(viewsets.ModelViewSet):
@@ -42,6 +46,7 @@ class IPDAdmissionViewSet(viewsets.ModelViewSet):
         "charges": "ipd.manage",
         "discharge_ready": "ipd.manage",
         "cancel": "ipd.manage",
+        "vitals": "ipd.view",
     }
     http_method_names = ["get", "post", "head", "options"]
 
@@ -187,3 +192,85 @@ class WardBedAvailabilityView(APIView):
 
     def get(self, request):
         return Response({"results": get_ward_bed_availability()})
+
+
+class IPDAdmissionVitalsView(APIView):
+    """List chronological IPD vital trends or record a new vital reading."""
+
+    permission_classes = [HasCRMPermission]
+    permission_map = {"get": "ipd.view", "post": "ipd.manage"}
+
+    def get(self, request, admission_id):
+        qs = (
+            IPDVitalSign.objects.select_related("vital_definition", "recorded_by")
+            .prefetch_related("amendments__amended_by")
+            .filter(admission_id=admission_id)
+            .order_by("-effective_at", "-created_at")
+        )
+        vital_code = request.query_params.get("vital_code")
+        if vital_code:
+            qs = qs.filter(vital_code_snapshot=vital_code)
+        return Response({"results": IPDVitalSignSerializer(qs[:100], many=True).data})
+
+    def post(self, request, admission_id):
+        serializer = IPDVitalSignCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        vital = record_ipd_vital(
+            admission_id=admission_id,
+            vital_definition_id=data["vital_definition"],
+            value_numeric=data.get("value_numeric"),
+            systolic_value=data.get("systolic_value"),
+            diastolic_value=data.get("diastolic_value"),
+            unit=data.get("unit", ""),
+            effective_at=data.get("effective_at"),
+            note=data.get("note", ""),
+            actor=request.user,
+            request=request,
+        )
+        return Response(IPDVitalSignSerializer(vital).data, status=status.HTTP_201_CREATED)
+
+
+class IPDVitalAmendView(APIView):
+    """Amend an IPD vital reading while preserving amendment history."""
+
+    permission_classes = [HasCRMPermission]
+    required_permission = "ipd.manage"
+
+    def post(self, request, vital_id):
+        serializer = IPDVitalSignAmendSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        vital = amend_ipd_vital(
+            vital_id=vital_id,
+            value_numeric=data.get("value_numeric"),
+            systolic_value=data.get("systolic_value"),
+            diastolic_value=data.get("diastolic_value"),
+            unit=data.get("unit", ""),
+            note=data.get("note"),
+            reason=data["reason"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(IPDVitalSignSerializer(vital).data, status=status.HTTP_200_OK)
+
+
+class IPDAdmissionVitalsFhirView(APIView):
+    """ABDM-compatible FHIR Observation bundle for an IPD admission's vitals."""
+
+    permission_classes = [HasCRMPermission]
+    required_permission = "ipd.view"
+
+    def get(self, request, admission_id):
+        qs = (
+            IPDVitalSign.objects.select_related("vital_definition")
+            .filter(admission_id=admission_id)
+            .order_by("-effective_at")[:100]
+        )
+        return Response(
+            {
+                "resourceType": "Bundle",
+                "type": "collection",
+                "entry": [{"resource": to_fhir_observation(v)} for v in qs],
+            }
+        )

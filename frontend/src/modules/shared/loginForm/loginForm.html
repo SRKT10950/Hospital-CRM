@@ -1,8 +1,11 @@
 <template>
-  <main class="login-page">
+  <main class="login-page" style={pageStyle}>
     <section class="login-card" aria-labelledby="login-heading">
       <header class="login-header">
-        <p class="login-brand">Healthcare CRM</p>
+        <template lwc:if={logoUrl}>
+          <img src={logoUrl} alt={brandName} class="login-logo" />
+        </template>
+        <p class="login-brand">{brandName}</p>
         <h1 id="login-heading" class="login-title">Staff Sign In</h1>
         <p class="login-subtitle">Sign in with your hospital staff credentials.</p>
       </header>

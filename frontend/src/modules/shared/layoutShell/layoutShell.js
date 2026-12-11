@@ -5,9 +5,18 @@ export default class LayoutShell extends LightningElement {
   @api currentPath = '/';
   @api pageTitle = 'Dashboard';
   @api user = null;
+  @api branding = null;
   @api isLoggingOut = false;
 
   @track mobileNavOpen = false;
+
+  get brandTitle() {
+    return this.branding?.short_name || this.branding?.display_name || 'Healthcare CRM';
+  }
+
+  get logoUrl() {
+    return this.branding?.logo_url || '';
+  }
 
   get shellClass() {
     return this.mobileNavOpen ? 'shell shell--nav-open' : 'shell';
