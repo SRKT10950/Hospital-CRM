@@ -145,4 +145,21 @@
   .settings-layout {
     grid-template-columns: 1fr;
   }
+
+  .cat-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
+  }
+
+  .cat-tab { flex: 0 0 auto; white-space: nowrap; }
+  .settings-header { flex-wrap: wrap; }
+}
+
+@media (max-width: 480px) {
+  .settings-header { align-items: stretch; }
+  .settings-header .btn { width: 100%; }
+  .modal-actions { flex-wrap: wrap; }
 }

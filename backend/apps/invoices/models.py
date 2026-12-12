@@ -7,9 +7,10 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.models import BaseModel
+from apps.opd.models import OPDEncounter
 from apps.patients.models import Patient
-from apps.reception.models import Visit
-from apps.settings_catalog.models import HospitalProfile, ServiceCatalog, TaxCode
+from apps.reception.models import Appointment, Visit
+from apps.settings_catalog.models import DoctorProfile, HospitalProfile, ServiceCatalog, TaxCode
 
 
 class Invoice(BaseModel):
@@ -33,6 +34,27 @@ class Invoice(BaseModel):
         on_delete=models.PROTECT,
         related_name="invoices",
     )
+    encounter = models.OneToOneField(
+        OPDEncounter,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="auto_invoice",
+    )
+    appointment = models.ForeignKey(
+        Appointment,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="invoices",
+    )
+    doctor = models.ForeignKey(
+        DoctorProfile,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="invoices",
+    )
     admission_id = models.UUIDField(null=True, blank=True, db_index=True)
     source_type = models.CharField(max_length=20, choices=SOURCE_TYPE_CHOICES, default="direct", db_index=True)
     invoice_number = models.CharField(max_length=64, null=True, blank=True)
@@ -45,6 +67,7 @@ class Invoice(BaseModel):
     grand_total = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     adjustment_total = models.DecimalField(max_digits=14, decimal_places=2, default=Decimal("0.00"))
     notes = models.TextField(blank=True)
+    policy_snapshot = models.JSONField(default=dict, blank=True)
     posted_at = models.DateTimeField(null=True, blank=True, db_index=True)
     posted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -89,7 +112,14 @@ class Invoice(BaseModel):
 
 
 class InvoiceLine(BaseModel):
+    LINE_TYPE_CHOICES = [
+        ("consultation", "Consultation"),
+        ("revisit_waiver", "Revisit Waiver"),
+        ("service", "Service / Charge"),
+    ]
+
     invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name="lines")
+    line_type = models.CharField(max_length=20, choices=LINE_TYPE_CHOICES, default="service")
     service_catalog = models.ForeignKey(
         ServiceCatalog,
         null=True,

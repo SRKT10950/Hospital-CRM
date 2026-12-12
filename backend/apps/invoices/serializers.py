@@ -23,6 +23,7 @@ class InvoiceLineSerializer(serializers.ModelSerializer):
         model = InvoiceLine
         fields = [
             "id",
+            "line_type",
             "service_catalog",
             "service_code",
             "description_snapshot",
@@ -122,6 +123,10 @@ class InvoiceDetailSerializer(InvoiceListSerializer):
             "patient_phone",
             "invoice_discount_amount",
             "notes",
+            "encounter",
+            "appointment",
+            "doctor",
+            "policy_snapshot",
             "posted_by",
             "posted_by_name",
             "voided_at",

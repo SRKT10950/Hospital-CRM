@@ -119,6 +119,28 @@ def create_admission(
         admission.admitted_at = timezone.now()
         admission.save(update_fields=["current_bed", "status", "admitted_at", "updated_at"])
 
+    if visit is not None and admission.admission_source == "opd":
+        from apps.opd.models import OPDEncounter
+
+        encounter = OPDEncounter.objects.select_for_update().filter(visit=visit).first()
+        if encounter is not None and encounter.status != "referred_to_ipd":
+            encounter.status = "referred_to_ipd"
+            encounter.updated_by = actor
+            encounter.version += 1
+            encounter.save(update_fields=["status", "updated_by", "version", "updated_at"])
+            record_audit_event(
+                action="opd.referred_to_ipd",
+                resource_type="opd_encounter",
+                resource_id=str(encounter.id),
+                actor=actor,
+                request=request,
+                changed_fields={
+                    "status": "referred_to_ipd",
+                    "admission_id": str(admission.id),
+                    "admission_number": admission.admission_number,
+                },
+            )
+
     record_audit_event(
         action="ipd.admission_created",
         resource_type="ipd_admission",

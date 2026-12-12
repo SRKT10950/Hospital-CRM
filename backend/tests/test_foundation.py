@@ -22,6 +22,7 @@ class _ProtectedPermissionView(APIView):
 
 class _ConflictView(APIView):
     permission_classes = [HasCRMPermission]
+    allow_authenticated_without_permission = True
 
     def post(self, request):
         raise ConflictError("Already finalized.")

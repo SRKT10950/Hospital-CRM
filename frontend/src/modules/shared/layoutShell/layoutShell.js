@@ -5,9 +5,20 @@ export default class LayoutShell extends LightningElement {
   @api currentPath = '/';
   @api pageTitle = 'Dashboard';
   @api user = null;
+  @api branding = null;
   @api isLoggingOut = false;
 
   @track mobileNavOpen = false;
+
+  get brandTitle() {
+    // eslint-disable-next-line no-undef
+    const envName = typeof __HOSPITAL_DISPLAY_NAME__ !== 'undefined' ? __HOSPITAL_DISPLAY_NAME__ : '';
+    return this.branding?.short_name || this.branding?.display_name || envName || 'Hospital Portal';
+  }
+
+  get logoUrl() {
+    return this.branding?.logo_url || '';
+  }
 
   get shellClass() {
     return this.mobileNavOpen ? 'shell shell--nav-open' : 'shell';
@@ -15,10 +26,14 @@ export default class LayoutShell extends LightningElement {
 
   get navItems() {
     const active = (this.currentPath || '/').replace(/\/+$/, '') || '/';
+    let previousGroup = '';
     return (this.routes || []).map((route) => {
       const isCurrent = route.path === active;
+      const showGroup = route.group !== previousGroup;
+      previousGroup = route.group;
       return {
         ...route,
+        showGroup,
         linkClass: isCurrent ? 'nav-link nav-link--active' : 'nav-link',
         ariaCurrent: isCurrent ? 'page' : null,
       };
@@ -30,6 +45,12 @@ export default class LayoutShell extends LightningElement {
       return '';
     }
     return this.user.full_name || this.user.username || 'Staff';
+  }
+
+  get userInitials() {
+    const words = this.displayName.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return 'ST';
+    return words.slice(0, 2).map((word) => word[0]).join('').toUpperCase();
   }
 
   get roleSummary() {

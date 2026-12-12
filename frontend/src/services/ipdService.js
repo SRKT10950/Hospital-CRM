@@ -34,6 +34,13 @@ export async function createAdmission(payload) {
   });
 }
 
+export async function referPatientForIpd(payload) {
+  return apiRequest('/ipd/admissions/refer/', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
 export async function confirmAdmission(admissionId, bedId) {
   return apiRequest(`/ipd/admissions/${admissionId}/confirm/`, {
     method: 'POST',
@@ -68,4 +75,27 @@ export async function getBedAvailability() {
 
 export async function listDoctors() {
   return apiRequest('/settings/doctors/?page_size=100');
+}
+
+export async function listVitalDefinitions() {
+  return apiRequest('/settings/vital-definitions/?is_active=true&page_size=100');
+}
+
+export async function listAdmissionVitals(admissionId, vitalCode = '') {
+  const query = vitalCode ? `?vital_code=${encodeURIComponent(vitalCode)}` : '';
+  return apiRequest(`/ipd/admissions/${admissionId}/vitals/${query}`);
+}
+
+export async function recordAdmissionVital(admissionId, payload) {
+  return apiRequest(`/ipd/admissions/${admissionId}/vitals/`, {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export async function amendAdmissionVital(vitalId, payload) {
+  return apiRequest(`/ipd/vitals/${vitalId}/amend/`, {
+    method: 'POST',
+    body: payload,
+  });
 }

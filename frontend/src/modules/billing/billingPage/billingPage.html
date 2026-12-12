@@ -334,6 +334,9 @@
         </template>
         <div slot="footer" class="modal-actions">
           <button type="button" class="btn btn--secondary" onclick={closeReceiptModal}>Close</button>
+          <a href={selectedReceiptPdfUrl} target="_blank" rel="noopener noreferrer" class="btn btn--secondary">
+            Download A4 PDF
+          </a>
           <button type="button" class="btn btn--primary" onclick={printReceipt}>Print Receipt</button>
         </div>
       </shared-modal>

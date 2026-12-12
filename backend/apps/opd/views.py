@@ -17,11 +17,13 @@ from apps.opd.serializers import (
     OPDEncounterCreateSerializer,
     OPDEncounterDetailSerializer,
     OPDEncounterUpdateSerializer,
+    OPDFeeOverrideSerializer,
     OPDQueueItemSerializer,
 )
 from apps.opd.services import (
     amend_finalized_encounter,
     finalize_encounter,
+    override_encounter_fee,
     record_observation,
     start_encounter_from_visit,
     update_draft_encounter,
@@ -73,6 +75,8 @@ class OPDEncounterViewSet(viewsets.ModelViewSet):
         "observations": "opd.manage",
         "finalize": "opd.manage",
         "amend": "opd.manage",
+        "fee_override": ["opd.override_fee", "opd.manage_all"],
+        "generate_invoice": ["invoices.manage", "opd.manage"],
     }
     http_method_names = ["get", "post", "patch", "head", "options"]
 
@@ -164,3 +168,34 @@ class OPDEncounterViewSet(viewsets.ModelViewSet):
             request=request,
         )
         return Response(ClinicalNoteVersionSerializer(version).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="fee-override")
+    def fee_override(self, request, pk=None):
+        encounter = self.get_object()
+        serializer = OPDFeeOverrideSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        updated = override_encounter_fee(
+            encounter=encounter,
+            effective_consultation_fee=serializer.validated_data["effective_consultation_fee"],
+            reason=serializer.validated_data["reason"],
+            actor=request.user,
+            request=request,
+        )
+        return Response(OPDEncounterDetailSerializer(updated).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="generate-invoice")
+    def generate_invoice(self, request, pk=None):
+        from apps.invoices.opd_auto import generate_opd_invoice_for_encounter
+        from apps.invoices.serializers import InvoiceDetailSerializer, InvoiceLineInputSerializer
+
+        encounter = self.get_object()
+        lines_ser = InvoiceLineInputSerializer(data=request.data.get("additional_lines", []), many=True)
+        lines_ser.is_valid(raise_exception=True)
+        invoice = generate_opd_invoice_for_encounter(
+            encounter_id=encounter.id,
+            additional_lines=lines_ser.validated_data,
+            post_immediately=request.data.get("post_immediately", True),
+            actor=request.user,
+            request=request,
+        )
+        return Response(InvoiceDetailSerializer(invoice).data, status=status.HTTP_200_OK)

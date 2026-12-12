@@ -41,6 +41,7 @@ def get_assigned_queue_queryset(*, user, queue_date: date, status_filter: str | 
         Visit.objects.select_related("patient", "department", "assigned_doctor", "opd_encounter")
         .filter(visit_date=queue_date)
         .exclude(status="cancelled")
+        .exclude(opd_encounter__status="referred_to_ipd")
     )
     if doctor_ids is not None:
         if not doctor_ids:

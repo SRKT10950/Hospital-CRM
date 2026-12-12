@@ -64,11 +64,21 @@ def start_encounter_from_visit(
     visit.version += 1
     visit.save(update_fields=["status", "assigned_doctor", "updated_by", "version", "updated_at"])
 
+    from apps.doctor_portal.revisit import evaluate_free_revisit
+
+    revisit_info = evaluate_free_revisit(patient=visit.patient, doctor=doctor, visit=visit)
+
     encounter = OPDEncounter.objects.create(
         visit=visit,
         patient=visit.patient,
         doctor=doctor,
         chief_complaint=chief_complaint,
+        original_consultation_fee=revisit_info["original_consultation_fee"],
+        revisit_waiver_amount=revisit_info["revisit_waiver_amount"],
+        effective_consultation_fee=revisit_info["effective_consultation_fee"],
+        is_free_revisit=revisit_info["is_free_revisit"],
+        revisit_policy_version=revisit_info["revisit_policy_version"],
+        anchor_encounter=revisit_info["anchor_encounter"],
         status="in_progress",
         created_by=actor,
         updated_by=actor,
@@ -84,6 +94,62 @@ def start_encounter_from_visit(
         changed_fields={"visit_id": str(visit.id), "patient_id": str(visit.patient_id)},
     )
     return encounter
+
+
+@transaction.atomic
+def override_encounter_fee(
+    *,
+    encounter: OPDEncounter,
+    effective_consultation_fee,
+    reason: str,
+    actor,
+    request=None,
+) -> OPDEncounter:
+    clean_reason = (reason or "").strip()
+    if not clean_reason:
+        raise ValidationError({"reason": "Fee override reason is required."})
+
+    locked = OPDEncounter.objects.select_for_update().get(id=encounter.id)
+    if locked.status == "finalized":
+        raise ConflictError("Cannot override consultation fee after encounter is finalized.")
+
+    if effective_consultation_fee > locked.original_consultation_fee and locked.original_consultation_fee > 0:
+        raise ValidationError(
+            {"effective_consultation_fee": "Override fee cannot exceed original consultation fee."}
+        )
+
+    locked.effective_consultation_fee = effective_consultation_fee
+    locked.revisit_waiver_amount = max(
+        locked.original_consultation_fee - effective_consultation_fee,
+        0,
+    )
+    locked.is_free_revisit = effective_consultation_fee == 0 and locked.original_consultation_fee > 0
+    locked.fee_override_reason = clean_reason
+    locked.updated_by = actor
+    locked.version += 1
+    locked.save(
+        update_fields=[
+            "effective_consultation_fee",
+            "revisit_waiver_amount",
+            "is_free_revisit",
+            "fee_override_reason",
+            "updated_by",
+            "version",
+            "updated_at",
+        ]
+    )
+    record_audit_event(
+        action="opd.fee_overridden",
+        resource_type="opd_encounter",
+        resource_id=str(locked.id),
+        actor=actor,
+        request=request,
+        changed_fields={
+            "effective_consultation_fee": str(effective_consultation_fee),
+            "reason": clean_reason,
+        },
+    )
+    return locked
 
 
 @transaction.atomic
@@ -194,6 +260,19 @@ def finalize_encounter(*, encounter: OPDEncounter, actor, request=None) -> OPDEn
         actor=actor,
         request=request,
     )
+
+    from apps.invoices.opd_auto import generate_opd_invoice_for_encounter
+    from apps.settings_catalog.models import InvoiceSequence
+
+    hospital = locked.visit.department.hospital
+    if InvoiceSequence.objects.filter(hospital=hospital, is_active=True).exists():
+        generate_opd_invoice_for_encounter(
+            encounter_id=locked.id,
+            post_immediately=True,
+            actor=actor,
+            request=request,
+        )
+
     return locked
 
 

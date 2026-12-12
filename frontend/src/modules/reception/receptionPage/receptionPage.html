@@ -1,5 +1,5 @@
 <template>
-  <section class="rec-page">
+  <section class="rec-page" onclick={closeActionMenu}>
     <!-- Queue Summary Cards -->
     <div class="summary-grid">
       <div class="summary-card">
@@ -27,8 +27,8 @@
     <!-- Toolbar & Filters -->
     <div class="rec-toolbar">
       <div class="tab-group">
-        <button type="button" class={queueTabClass} onclick={showQueueTab}>Work Queue</button>
-        <button type="button" class={apptTabClass} onclick={showApptTab}>Appointments</button>
+        <h2 class="section-title">Appointments</h2>
+        <span class="live-sync-note"><i aria-hidden="true"></i>Live updates</span>
       </div>
 
       <div class="filter-group">
@@ -40,80 +40,168 @@
           </template>
         </select>
         <select aria-label="Filter by status" onchange={handleStatusFilterChange}>
-          <option value="">All Statuses</option>
+          <option value="">Open Statuses</option>
           <template for:each={statusFilterOptions} for:item="st">
             <option key={st.value} value={st.value} selected={st.selected}>{st.label}</option>
           </template>
         </select>
+        <label class="view-all-toggle">
+          <input type="checkbox" checked={viewAll} onchange={handleViewAllToggle} />
+          <span>View All</span>
+        </label>
       </div>
 
       <template lwc:if={canManage}>
         <div class="action-group">
-          <button type="button" class="btn btn--secondary" onclick={openAppointmentModal}>
+          <button type="button" class="btn btn--primary" onclick={openAppointmentModal}>
             + Book Appointment
           </button>
-          <button type="button" class="btn btn--primary" onclick={openCheckInModal}>
+          <button type="button" class="btn btn--secondary" onclick={openCheckInModal}>
             + Walk-In Check-In
           </button>
         </div>
       </template>
     </div>
 
-    <template lwc:if={bannerMessage}>
-      <div class={bannerClass} role="status">{bannerMessage}</div>
-    </template>
-
     <template lwc:if={isLoading}>
-      <shared-loading-state message="Loading reception queue..."></shared-loading-state>
+      <shared-loading-state message="Loading appointments..."></shared-loading-state>
     </template>
     <template lwc:elseif={errorMessage}>
       <div class="alert alert--error" role="alert">{errorMessage}</div>
     </template>
-    <template lwc:elseif={isQueueTab}>
-      <template lwc:if={hasQueueRows}>
-        <shared-data-table
-          columns={queueColumns}
-          rows={queueRows}
-          key-field="id"
-          action-label={queueActionLabel}
-          onrowaction={handleCancelVisitPrompt}
-        ></shared-data-table>
-        <shared-pagination
-          page={page}
-          page-size={pageSize}
-          total-count={totalCount}
-          onpagechange={handlePageChange}
-        ></shared-pagination>
-      </template>
-      <template lwc:else>
-        <shared-empty-state
-          title="No visits in queue"
-          description="Checked-in patients for the selected date and department will appear here."
-        ></shared-empty-state>
-      </template>
+    <template lwc:elseif={hasApptRows}>
+      <div class="appt-table-wrap">
+        <table class="appt-table">
+          <thead>
+            <tr>
+              <th>Token / Scheduled</th>
+              <th>MRN</th>
+              <th>Patient</th>
+              <th>Department / Doctor</th>
+              <th>Status</th>
+              <th>Invoice / Balance</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={formattedApptRows} for:item="row">
+              <tr key={row.id}>
+                <td>
+                  <div class="cell-primary">{row.tokenDisplay}</div>
+                  <div class="cell-sub">{row.scheduledDisplay}</div>
+                </td>
+                <td>{row.patient_mrn}</td>
+                <td>
+                  <div class="cell-primary">{row.patient_name}</div>
+                  <template lwc:if={row.patient_blood_group}>
+                    <div class="cell-sub">Blood: {row.patient_blood_group}</div>
+                  </template>
+                </td>
+                <td>
+                  <div class="cell-primary">{row.department_name}</div>
+                  <div class="cell-sub">{row.doctorDisplay}</div>
+                </td>
+                <td>
+                  <shared-status-pill label={row.statusLabel} tone={row.statusTone}></shared-status-pill>
+                </td>
+                <td>
+                  <div class="cell-primary">{row.invoiceDisplay}</div>
+                  <div class="cell-sub">{row.balanceDisplay}</div>
+                </td>
+                <td>
+                  <template lwc:if={canManage}>
+                    <template lwc:if={row.hasAnyAction}>
+                      <div class="action-menu-wrap">
+                        <button
+                          type="button"
+                          class="btn btn--secondary btn--xs action-menu-trigger"
+                          data-id={row.id}
+                          aria-haspopup="menu"
+                          aria-expanded={row.isActionMenuOpen}
+                          onclick={toggleActionMenu}
+                        >
+                          Actions ▾
+                        </button>
+                        <template lwc:if={row.isActionMenuOpen}>
+                          <div class="action-menu" role="menu">
+                            <template lwc:if={row.canCheckIn}>
+                              <button
+                                type="button"
+                                class="action-menu-item"
+                                role="menuitem"
+                                data-id={row.id}
+                                onclick={handleCheckInClick}
+                              >
+                                Check In
+                              </button>
+                            </template>
+                            <template lwc:if={row.canRecordVitals}>
+                              <button
+                                type="button"
+                                class="action-menu-item"
+                                role="menuitem"
+                                data-id={row.id}
+                                onclick={openVitalsModal}
+                              >
+                                Record Vitals
+                              </button>
+                            </template>
+                            <template lwc:if={row.canMarkPayment}>
+                              <button
+                                type="button"
+                                class="action-menu-item"
+                                role="menuitem"
+                                data-id={row.id}
+                                onclick={openPaymentModal}
+                              >
+                                Mark Payment
+                              </button>
+                            </template>
+                            <template lwc:if={row.canApplyDiscount}>
+                              <button
+                                type="button"
+                                class="action-menu-item"
+                                role="menuitem"
+                                data-id={row.id}
+                                onclick={openDiscountModal}
+                              >
+                                Apply Discount
+                              </button>
+                            </template>
+                            <template lwc:if={row.canCancel}>
+                              <button
+                                type="button"
+                                class="action-menu-item action-menu-item--danger"
+                                role="menuitem"
+                                data-id={row.id}
+                                onclick={openCancelApptModal}
+                              >
+                                Cancel
+                              </button>
+                            </template>
+                          </div>
+                        </template>
+                      </div>
+                    </template>
+                  </template>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <shared-pagination
+        page={page}
+        page-size={pageSize}
+        total-count={totalCount}
+        onpagechange={handlePageChange}
+      ></shared-pagination>
     </template>
     <template lwc:else>
-      <template lwc:if={hasApptRows}>
-        <shared-data-table
-          columns={apptColumns}
-          rows={apptRows}
-          key-field="id"
-          action-label={apptActionLabel}
-          onrowaction={handleAppointmentAction}
-        ></shared-data-table>
-        <shared-pagination
-          page={page}
-          page-size={pageSize}
-          total-count={totalCount}
-          onpagechange={handlePageChange}
-        ></shared-pagination>
-      </template>
-      <template lwc:else>
-        <shared-empty-state
-          title="No appointments found"
-          description="Scheduled appointments for the selected filters will appear here."
-        ></shared-empty-state>
-      </template>
+      <shared-empty-state
+        title="No appointments found"
+        description="No open appointments match your selected filters. Toggle 'View All' to include completed or cancelled records."
+      ></shared-empty-state>
     </template>
 
     <!-- Check-In / Appointment Modal -->
@@ -321,6 +409,175 @@
         <button type="button" class="btn btn--primary" disabled={isSubmitting} onclick={submitCreateModal}>
           <template lwc:if={isSubmitting}>Submitting...</template>
           <template lwc:else>{submitModalLabel}</template>
+        </button>
+      </div>
+    </shared-modal>
+
+    <!-- Record Vitals Modal -->
+    <shared-modal open={vitalsModalOpen} title="Record Patient Vitals" onclose={closeVitalsModal}>
+      <template lwc:if={vitalsTargetAppt}>
+        <div class="modal-stack">
+          <div class="payment-summary-box">
+            <strong>{vitalsTargetAppt.patient_name}</strong> ({vitalsTargetAppt.patient_mrn})
+            <span class="cell-sub">{vitalsTargetAppt.department_name} · {vitalsTargetAppt.doctorDisplay}</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="vit-sys">BP Systolic (mmHg)</label>
+              <input id="vit-sys" name="bp_systolic" type="number" step="0.1" value={vitalsForm.bp_systolic} oninput={handleVitalsInput} />
+            </div>
+            <div class="field">
+              <label for="vit-dia">BP Diastolic (mmHg)</label>
+              <input id="vit-dia" name="bp_diastolic" type="number" step="0.1" value={vitalsForm.bp_diastolic} oninput={handleVitalsInput} />
+            </div>
+            <div class="field">
+              <label for="vit-hr">Heart Rate (bpm)</label>
+              <input id="vit-hr" name="heart_rate" type="number" step="0.1" value={vitalsForm.heart_rate} oninput={handleVitalsInput} />
+            </div>
+            <div class="field">
+              <label for="vit-temp">Temperature (°C)</label>
+              <input id="vit-temp" name="temperature_c" type="number" step="0.1" value={vitalsForm.temperature_c} oninput={handleVitalsInput} />
+            </div>
+            <div class="field">
+              <label for="vit-spo2">SpO2 (%)</label>
+              <input id="vit-spo2" name="spo2" type="number" step="0.1" value={vitalsForm.spo2} oninput={handleVitalsInput} />
+            </div>
+            <div class="field">
+              <label for="vit-rr">Respiratory Rate (breaths/min)</label>
+              <input id="vit-rr" name="respiratory_rate" type="number" step="0.1" value={vitalsForm.respiratory_rate} oninput={handleVitalsInput} />
+            </div>
+            <div class="field">
+              <label for="vit-wt">Weight (kg)</label>
+              <input id="vit-wt" name="weight_kg" type="number" step="0.1" value={vitalsForm.weight_kg} oninput={handleVitalsInput} />
+            </div>
+            <div class="field">
+              <label for="vit-ht">Height (cm)</label>
+              <input id="vit-ht" name="height_cm" type="number" step="0.1" value={vitalsForm.height_cm} oninput={handleVitalsInput} />
+            </div>
+          </div>
+        </div>
+      </template>
+      <div slot="footer" class="modal-actions">
+        <button type="button" class="btn btn--ghost" onclick={closeVitalsModal}>Cancel</button>
+        <button type="button" class="btn btn--primary" disabled={isSavingVitals} onclick={submitVitalsModal}>
+          <template lwc:if={isSavingVitals}>Saving...</template>
+          <template lwc:else>Save Vitals</template>
+        </button>
+      </div>
+    </shared-modal>
+
+    <!-- Mark Payment Modal -->
+    <shared-modal open={paymentModalOpen} title="Mark Payment" onclose={closePaymentModal}>
+      <template lwc:if={paymentTargetAppt}>
+        <div class="modal-stack">
+          <div class="payment-summary-box">
+            <div><strong>{paymentTargetAppt.patient_name}</strong> ({paymentTargetAppt.patient_mrn})</div>
+            <div>Invoice: <strong>{paymentTargetAppt.invoice_number}</strong></div>
+            <div>Total: ₹{paymentTargetAppt.invoice_grand_total} · Balance Due: <strong>₹{paymentTargetAppt.invoice_balance_due}</strong></div>
+            <template lwc:if={hasPaymentDiscount}>
+              <div>Discount: -₹{paymentDiscountFormatted} · <strong>Net Payable: ₹{paymentNetPayableFormatted}</strong></div>
+            </template>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="pay-discount">Discount Amount (₹)</label>
+              <input
+                id="pay-discount"
+                name="discount_amount"
+                type="number"
+                step="0.01"
+                min="0"
+                max={paymentTargetAppt.invoice_balance_due}
+                placeholder="0.00 (Optional)"
+                value={paymentForm.discount_amount}
+                oninput={handlePaymentInput}
+              />
+            </div>
+            <div class="field">
+              <label for="pay-discount-note">Discount Reason / Note {paymentDiscountNoteMark}</label>
+              <input
+                id="pay-discount-note"
+                name="discount_note"
+                type="text"
+                placeholder="Required if discount > 0"
+                value={paymentForm.discount_note}
+                oninput={handlePaymentInput}
+              />
+            </div>
+            <div class="field">
+              <label for="pay-method">Payment Method {paymentMethodMark}</label>
+              <select id="pay-method" name="payment_method" onchange={handlePaymentInput}>
+                <option value="">-- Select Method --</option>
+                <template for:each={paymentMethodOptions} for:item="pm">
+                  <option key={pm.value} value={pm.value} selected={pm.selected}>{pm.label}</option>
+                </template>
+              </select>
+            </div>
+            <div class="field">
+              <label for="pay-amount">Amount (₹) {paymentAmountMark}</label>
+              <input id="pay-amount" name="amount" type="number" step="0.01" min="0" value={paymentForm.amount} oninput={handlePaymentInput} />
+            </div>
+            <div class="field">
+              <label for="pay-ref">Reference / Transaction ID</label>
+              <input id="pay-ref" name="external_reference" type="text" placeholder="Optional" value={paymentForm.external_reference} oninput={handlePaymentInput} />
+            </div>
+            <div class="field">
+              <label for="pay-notes">Notes</label>
+              <input id="pay-notes" name="notes" type="text" placeholder="Optional" value={paymentForm.notes} oninput={handlePaymentInput} />
+            </div>
+          </div>
+        </div>
+      </template>
+      <div slot="footer" class="modal-actions">
+        <button type="button" class="btn btn--ghost" onclick={closePaymentModal}>Cancel</button>
+        <button type="button" class="btn btn--primary" disabled={isSavingPayment} onclick={submitPaymentModal}>
+          <template lwc:if={isSavingPayment}>Recording...</template>
+          <template lwc:else>{paymentSubmitLabel}</template>
+        </button>
+      </div>
+    </shared-modal>
+
+    <!-- Apply Discount Modal -->
+    <shared-modal open={discountModalOpen} title="Apply Discount" onclose={closeDiscountModal}>
+      <template lwc:if={discountTargetAppt}>
+        <div class="modal-stack">
+          <div class="payment-summary-box">
+            <div><strong>{discountTargetAppt.patient_name}</strong> ({discountTargetAppt.patient_mrn})</div>
+            <div>Invoice: <strong>{discountTargetAppt.invoice_number}</strong></div>
+            <div>Total: ₹{discountTargetAppt.invoice_grand_total} · Balance Due: <strong>₹{discountTargetAppt.invoice_balance_due}</strong></div>
+          </div>
+          <div class="field">
+            <label for="disc-amount">Discount Amount (₹) *</label>
+            <input
+              id="disc-amount"
+              name="amount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              max={discountTargetAppt.invoice_balance_due}
+              placeholder="0.00"
+              value={discountForm.amount}
+              oninput={handleDiscountInput}
+            />
+          </div>
+          <div class="field">
+            <label for="disc-note">Reason / Note *</label>
+            <input
+              id="disc-note"
+              name="note"
+              type="text"
+              placeholder="e.g. Senior citizen discount, staff courtesy..."
+              value={discountForm.note}
+              oninput={handleDiscountInput}
+            />
+          </div>
+        </div>
+      </template>
+      <div slot="footer" class="modal-actions">
+        <button type="button" class="btn btn--ghost" onclick={closeDiscountModal}>Cancel</button>
+        <button type="button" class="btn btn--primary" disabled={isSavingDiscount} onclick={submitDiscountModal}>
+          <template lwc:if={isSavingDiscount}>Applying...</template>
+          <template lwc:else>Apply Discount</template>
         </button>
       </div>
     </shared-modal>

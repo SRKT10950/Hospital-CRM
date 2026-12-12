@@ -1,0 +1,95 @@
+[
+  {
+    "id": "P2-AUD-001",
+    "title": "Existing implementation audit",
+    "depends_on": [],
+    "prompt": "modules/P2-AUD-001.md"
+  },
+  {
+    "id": "P2-UX-001",
+    "title": "Modern responsive UI/UX",
+    "depends_on": [
+      "P2-AUD-001"
+    ],
+    "prompt": "modules/P2-UX-001.md"
+  },
+  {
+    "id": "P2-SET-001",
+    "title": "Hospital identity and branding",
+    "depends_on": [
+      "P2-AUD-001"
+    ],
+    "prompt": "modules/P2-SET-001.md"
+  },
+  {
+    "id": "P2-USR-001",
+    "title": "User management and Doctor Master",
+    "depends_on": [
+      "P2-SET-001"
+    ],
+    "prompt": "modules/P2-USR-001.md"
+  },
+  {
+    "id": "P2-DOC-001",
+    "title": "Doctor portal and free revisit",
+    "depends_on": [
+      "P2-USR-001",
+      "P2-UX-001"
+    ],
+    "prompt": "modules/P2-DOC-001.md"
+  },
+  {
+    "id": "P2-VIT-001",
+    "title": "IPD vital signs and configurable units",
+    "depends_on": [
+      "P2-AUD-001",
+      "P2-UX-001"
+    ],
+    "prompt": "modules/P2-VIT-001.md"
+  },
+  {
+    "id": "P2-INV-001",
+    "title": "Automatic OPD invoice",
+    "depends_on": [
+      "P2-DOC-001",
+      "P2-USR-001"
+    ],
+    "prompt": "modules/P2-INV-001.md"
+  },
+  {
+    "id": "P2-PDF-001",
+    "title": "Invoice and receipt PDFs",
+    "depends_on": [
+      "P2-SET-001",
+      "P2-INV-001"
+    ],
+    "prompt": "modules/P2-PDF-001.md"
+  },
+  {
+    "id": "P2-RBAC-001",
+    "title": "Backend authorization hardening",
+    "depends_on": [
+      "P2-USR-001",
+      "P2-DOC-001",
+      "P2-VIT-001",
+      "P2-INV-001",
+      "P2-PDF-001"
+    ],
+    "prompt": "modules/P2-RBAC-001.md"
+  },
+  {
+    "id": "P2-INT-001",
+    "title": "Integration and production release",
+    "depends_on": [
+      "P2-UX-001",
+      "P2-SET-001",
+      "P2-USR-001",
+      "P2-DOC-001",
+      "P2-VIT-001",
+      "P2-INV-001",
+      "P2-PDF-001",
+      "P2-RBAC-001"
+    ],
+    "prompt": "modules/P2-INT-001.md"
+  }
+]
