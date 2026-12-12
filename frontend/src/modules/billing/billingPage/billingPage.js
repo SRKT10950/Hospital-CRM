@@ -1,4 +1,5 @@
 import { LightningElement, api } from 'lwc';
+import { buildApiUrl } from '../../../services/apiClient.js';
 import { hasPermission } from '../../../services/authService.js';
 import {
   showErrorToast,
@@ -129,8 +130,26 @@ export default class BillingPage extends LightningElement {
   }
 
   get selectedReceiptPdfUrl() {
-    return this.selectedPayment ? `/api/v1/billing/payments/${this.selectedPayment.id}/pdf/` : '';
+    return this.selectedPayment ? buildApiUrl(`/billing/payments/${this.selectedPayment.id}/pdf/`) : '';
   }
+
+  get receiptIssuedAt() {
+    return this.selectedPayment?.received_at
+      ? new Date(this.selectedPayment.received_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+      : '—';
+  }
+
+  get receiptAllocations() {
+    return (this.selectedPayment?.allocations || []).map((allocation) => ({
+      ...allocation,
+      amountDisplay: `${this.selectedPayment.currency} ${Number(allocation.amount || 0).toFixed(2)}`,
+      allocatedAtDisplay: allocation.allocated_at
+        ? new Date(allocation.allocated_at).toLocaleDateString()
+        : this.receiptIssuedAt,
+    }));
+  }
+
+  get hasReceiptAllocations() { return this.receiptAllocations.length > 0; }
 
   get openInvoicesRows() {
     return (this.balanceSummary?.open_invoices || []).map((inv) => ({
@@ -365,8 +384,47 @@ export default class BillingPage extends LightningElement {
     this.showReceiptModal = false;
   }
 
-  printReceipt() {
-    window.print();
+  async printReceipt() {
+    if (!this.selectedPayment) return;
+    const url = this.selectedReceiptPdfUrl;
+    try {
+      const response = await fetch(url, { credentials: 'include', cache: 'no-store' });
+      if (!response.ok) {
+        throw new Error(`Unable to load receipt PDF (HTTP ${response.status}).`);
+      }
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.right = '0';
+      iframe.style.bottom = '0';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.src = blobUrl;
+
+      const cleanup = () => {
+        setTimeout(() => {
+          iframe.remove();
+          URL.revokeObjectURL(blobUrl);
+        }, 60000);
+      };
+
+      iframe.onload = () => {
+        try {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+          cleanup();
+        } catch {
+          window.open(blobUrl, '_blank', 'noopener,noreferrer');
+          cleanup();
+        }
+      };
+
+      document.body.appendChild(iframe);
+    } catch (err) {
+      showErrorToast(err, 'Unable to print receipt PDF.');
+    }
   }
 
   async openAllocateModal(event) {

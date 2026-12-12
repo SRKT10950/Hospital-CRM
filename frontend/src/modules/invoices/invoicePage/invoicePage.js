@@ -1,4 +1,5 @@
 import { LightningElement, api } from 'lwc';
+import { buildApiUrl } from '../../../services/apiClient.js';
 import { hasPermission } from '../../../services/authService.js';
 import {
   showErrorToast,
@@ -257,7 +258,7 @@ export default class InvoicePage extends LightningElement {
   }
 
   get activeInvoicePdfUrl() {
-    return this.activeInvoice ? `/api/v1/invoices/${this.activeInvoice.id}/pdf/` : '';
+    return this.activeInvoice ? buildApiUrl(`/invoices/${this.activeInvoice.id}/pdf/`) : '';
   }
 
   get activeStatusTone() {

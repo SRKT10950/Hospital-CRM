@@ -6,6 +6,11 @@ const DEFAULT_API_BASE =
 let unauthorizedHandler = null;
 let cachedCsrfToken = '';
 
+export function buildApiUrl(path) {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${DEFAULT_API_BASE}${normalizedPath}`;
+}
+
 export function setCsrfToken(token) {
   cachedCsrfToken = token || '';
 }

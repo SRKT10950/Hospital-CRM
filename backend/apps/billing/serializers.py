@@ -113,6 +113,12 @@ class PaymentListSerializer(serializers.ModelSerializer):
 
 class PaymentDetailSerializer(PaymentListSerializer):
     hospital_name = serializers.CharField(source="hospital.display_name", read_only=True)
+    hospital_address = serializers.CharField(source="hospital.address", read_only=True)
+    hospital_phone = serializers.CharField(source="hospital.phone", read_only=True)
+    hospital_email = serializers.CharField(source="hospital.email", read_only=True)
+    patient_phone = serializers.CharField(source="patient.phone", read_only=True)
+    patient_email = serializers.CharField(source="patient.email", read_only=True)
+    patient_address = serializers.CharField(source="patient.address_line", read_only=True)
     received_by_name = serializers.SerializerMethodField()
     receipt = ReceiptSerializer(read_only=True)
     allocations = PaymentAllocationSerializer(many=True, read_only=True)
@@ -123,6 +129,12 @@ class PaymentDetailSerializer(PaymentListSerializer):
             *PaymentListSerializer.Meta.fields,
             "hospital",
             "hospital_name",
+            "hospital_address",
+            "hospital_phone",
+            "hospital_email",
+            "patient_phone",
+            "patient_email",
+            "patient_address",
             "idempotency_key",
             "notes",
             "received_by",
