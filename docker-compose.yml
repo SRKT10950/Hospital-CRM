@@ -89,6 +89,9 @@ services:
     ports:
       # Accessible on the local network at http://<server-lan-ip>:3000 (or change APP_PORT)
       - "${APP_PORT:-3000}:80"
+    networks:
+      - default
+      - coolify
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
       interval: 30s
