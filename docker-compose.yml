@@ -66,6 +66,8 @@ services:
     networks:
       - default
       - coolify
+    labels:
+      - "traefik.docker.network=coolify"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=4)"]
       interval: 10s
@@ -92,6 +94,8 @@ services:
     networks:
       - default
       - coolify
+    labels:
+      - "traefik.docker.network=coolify"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
       interval: 30s
