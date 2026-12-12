@@ -146,7 +146,11 @@ class EndToEndIntegrationTests(TestCase):
         self.assertEqual(fin_res.status_code, 200)
         self.assertEqual(fin_res.data["status"], "finalized")
 
-        # 4. Draft OPD invoice -> Post
+        # 4. Auto-generated OPD invoice (500.00) + additional manual OPD invoice (525.00)
+        auto_inv = self.client.get(f"/api/v1/invoices/?patient_id={patient_id}").data["results"][0]
+        self.assertEqual(auto_inv["status"], "posted")
+        self.assertEqual(auto_inv["grand_total"], "500.00")
+
         inv_res = self.client.post(
             "/api/v1/invoices/",
             {
@@ -167,15 +171,18 @@ class EndToEndIntegrationTests(TestCase):
         self.assertEqual(post_res.status_code, 200)
         self.assertEqual(post_res.data["grand_total"], "525.00")
 
-        # 5. Collect payment -> Receipt -> 0.00 balance
+        # 5. Collect split payment -> Receipt -> 0.00 balance
         pay_res = self.client.post(
             "/api/v1/billing/payments/",
             {
                 "patient": patient_id,
                 "payment_method": str(self.method_cash.id),
-                "amount": "525.00",
+                "amount": "1025.00",
                 "idempotency_key": "e2e-opd-pay-1",
-                "allocations": [{"invoice": inv_id, "amount": "525.00"}],
+                "allocations": [
+                    {"invoice": auto_inv["id"], "amount": "500.00"},
+                    {"invoice": inv_id, "amount": "525.00"},
+                ],
             },
             format="json",
         )

@@ -17,6 +17,17 @@ GENDER_CHOICES = [
     ("prefer_not_to_say", "Prefer not to say"),
 ]
 
+BLOOD_GROUP_CHOICES = [
+    ("A+", "A+"),
+    ("A-", "A-"),
+    ("B+", "B+"),
+    ("B-", "B-"),
+    ("AB+", "AB+"),
+    ("AB-", "AB-"),
+    ("O+", "O+"),
+    ("O-", "O-"),
+]
+
 
 class Patient(BaseModel):
     """Hospital-scoped patient master record."""
@@ -28,6 +39,7 @@ class Patient(BaseModel):
     date_of_birth = models.DateField(null=True, blank=True)
     age = models.PositiveSmallIntegerField(null=True, blank=True)
     gender = models.CharField(max_length=30, choices=GENDER_CHOICES, blank=True)
+    blood_group = models.CharField(max_length=10, choices=BLOOD_GROUP_CHOICES, blank=True)
     sex_at_birth = models.CharField(max_length=20, blank=True)
     phone = models.CharField(max_length=32, blank=True, db_index=True)
     email = models.EmailField(blank=True)

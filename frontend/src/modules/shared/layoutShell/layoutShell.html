@@ -1,8 +1,17 @@
 <template>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
   <div class={shellClass}>
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="sidebar-header">
-        <span class="brand-mark">Healthcare CRM</span>
+        <div class="brand-wrap">
+          <template lwc:if={logoUrl}>
+            <img src={logoUrl} alt={brandTitle} class="brand-logo" />
+          </template>
+          <div class="brand-copy">
+            <span class="brand-mark">{brandTitle}</span>
+            <span class="brand-caption">HOSPITAL MANAGEMENT</span>
+          </div>
+        </div>
         <button
           type="button"
           class="mobile-close-btn"
@@ -15,19 +24,27 @@
 
       <nav class="nav-list">
         <template for:each={navItems} for:item="item">
-          <a
-            key={item.id}
-            href={item.path}
-            data-path={item.path}
-            class={item.linkClass}
-            aria-current={item.ariaCurrent}
-            onclick={handleNavClick}
-          >
-            {item.label}
-          </a>
+          <div key={item.id} class="nav-entry">
+            <template lwc:if={item.showGroup}>
+              <span class="nav-section-label">{item.group}</span>
+            </template>
+            <a href={item.path} data-path={item.path} class={item.linkClass} aria-current={item.ariaCurrent} onclick={handleNavClick}>
+              <span class="nav-icon" aria-hidden="true">{item.icon}</span>
+              <span class="nav-link-label">{item.label}</span>
+            </a>
+          </div>
         </template>
       </nav>
+
+      <div class="sidebar-footer">
+        <span class="sidebar-footer-mark" aria-hidden="true">+</span>
+        <div><strong>Care, connected</strong><span>Hospital operations workspace</span></div>
+      </div>
     </aside>
+
+    <template lwc:if={mobileNavOpen}>
+      <button class="nav-backdrop" type="button" aria-label="Close navigation menu" onclick={closeMobileNav}></button>
+    </template>
 
     <div class="main-area">
       <header class="topbar">
@@ -41,7 +58,10 @@
           >
             ☰
           </button>
-          <h1 class="page-title">{pageTitle}</h1>
+          <div class="page-heading-wrap">
+            <span class="topbar-eyebrow">HOSPITAL MANAGEMENT SYSTEM</span>
+            <h1 class="page-title">{pageTitle}</h1>
+          </div>
         </div>
 
         <div class="topbar-right">
@@ -51,6 +71,7 @@
               <span class="user-roles">{roleSummary}</span>
             </template>
           </div>
+          <span class="user-avatar" aria-hidden="true">{userInitials}</span>
           <button
             type="button"
             class="logout-btn"
@@ -63,7 +84,7 @@
         </div>
       </header>
 
-      <main class="content">
+      <main id="main-content" tabindex="-1" class="content">
         <slot></slot>
       </main>
     </div>

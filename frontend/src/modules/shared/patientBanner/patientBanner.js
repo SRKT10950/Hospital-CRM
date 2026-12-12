@@ -14,6 +14,10 @@ export default class PatientBanner extends LightningElement {
     return this.patient?.gender || '—';
   }
 
+  get bloodGroupDisplay() {
+    return this.patient?.blood_group || '—';
+  }
+
   get phoneDisplay() {
     return this.patient?.phone || '—';
   }

@@ -48,6 +48,14 @@ def create_appointment(*, validated_data: dict, actor, request=None) -> Appointm
         request=request,
         changed_fields={"patient_id": str(patient.id), "department_id": str(department.id)},
     )
+    from apps.invoices.opd_auto import generate_invoice_for_appointment
+
+    generate_invoice_for_appointment(
+        appointment_id=appt.id,
+        post_immediately=True,
+        actor=actor,
+        request=request,
+    )
     return appt
 
 
@@ -154,6 +162,14 @@ def check_in_visit(
     )
 
     record_patient_visit(patient=patient, visit_date=today, actor=actor)
+
+    if appointment is not None:
+        from apps.invoices.models import Invoice
+
+        Invoice.objects.filter(appointment=appointment, visit__isnull=True).exclude(status="voided").update(
+            visit=visit,
+            updated_by=actor,
+        )
 
     record_audit_event(
         action="reception.checked_in",

@@ -9,9 +9,12 @@ from apps.settings_catalog.views import (
     HospitalProfileViewSet,
     InvoiceSequenceViewSet,
     PaymentMethodViewSet,
+    PublicBrandingAssetView,
+    PublicBrandingView,
     ServiceCatalogViewSet,
     SettingsAuditView,
     TaxCodeViewSet,
+    VitalSignDefinitionViewSet,
     WardViewSet,
 )
 
@@ -26,8 +29,15 @@ router.register("beds", BedViewSet, basename="settings-bed")
 router.register("payment-methods", PaymentMethodViewSet, basename="settings-payment-method")
 router.register("invoice-sequences", InvoiceSequenceViewSet, basename="settings-invoice-sequence")
 router.register("statuses", ConfigurableStatusViewSet, basename="settings-status")
+router.register("vital-definitions", VitalSignDefinitionViewSet, basename="settings-vital-definition")
 
 urlpatterns = [
     path("audit/", SettingsAuditView.as_view(), name="settings-audit"),
+    path("branding/", PublicBrandingView.as_view(), name="settings-public-branding"),
+    path(
+        "branding/assets/<str:asset_type>/",
+        PublicBrandingAssetView.as_view(),
+        name="settings-public-branding-asset",
+    ),
     *router.urls,
 ]

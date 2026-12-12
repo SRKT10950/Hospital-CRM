@@ -1,13 +1,23 @@
 """API views for System Settings."""
 from django.db import IntegrityError
+from django.http import FileResponse
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from apps.core.audit import record_audit_event
 from apps.core.exceptions import ConflictError
 from apps.core.models import AuditEvent
 from apps.core.permissions import HasCRMPermission
+from apps.settings_catalog.branding import (
+    get_cached_branding,
+    invalidate_branding_cache,
+    open_branding_asset,
+    save_branding_asset,
+)
 from apps.settings_catalog.models import (
     Bed,
     ConfigurableStatus,
@@ -18,6 +28,7 @@ from apps.settings_catalog.models import (
     PaymentMethod,
     ServiceCatalog,
     TaxCode,
+    VitalSignDefinition,
     Ward,
 )
 from apps.settings_catalog.serializers import (
@@ -31,6 +42,7 @@ from apps.settings_catalog.serializers import (
     ServiceCatalogSerializer,
     SettingsAuditSerializer,
     TaxCodeSerializer,
+    VitalSignDefinitionSerializer,
     WardSerializer,
 )
 
@@ -48,6 +60,7 @@ class BaseSettingsViewSet(viewsets.ModelViewSet):
         "destroy": "settings.manage",
         "deactivate": "settings.manage",
         "activate": "settings.manage",
+        "upload_branding": "settings.manage",
     }
     settings_resource_type = "item"
 
@@ -134,6 +147,56 @@ class HospitalProfileViewSet(BaseSettingsViewSet):
     serializer_class = HospitalProfileSerializer
     settings_resource_type = "hospital"
 
+    def perform_create(self, serializer):
+        super().perform_create(serializer)
+        invalidate_branding_cache()
+
+    def perform_update(self, serializer):
+        super().perform_update(serializer)
+        invalidate_branding_cache()
+
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="upload-branding",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def upload_branding(self, request, pk=None):
+        hospital = self.get_object()
+        asset_type = request.data.get("asset_type", "")
+        uploaded_file = request.FILES.get("file")
+        url = save_branding_asset(hospital=hospital, asset_type=asset_type, uploaded_file=uploaded_file)
+        record_audit_event(
+            action="settings.branding_uploaded",
+            resource_type="settings.hospital",
+            resource_id=str(hospital.id),
+            actor=request.user,
+            request=request,
+            changed_fields={"asset_type": asset_type},
+        )
+        return Response({"asset_type": asset_type, "url": url}, status=status.HTTP_200_OK)
+
+
+class PublicBrandingView(APIView):
+    """Public read-only cached hospital branding for login, header, and browser chrome."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        return Response(get_cached_branding())
+
+
+class PublicBrandingAssetView(APIView):
+    """Public read-only streaming endpoint for uploaded hospital branding images."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, asset_type):
+        file_handle, content_type, filename = open_branding_asset(asset_type)
+        return FileResponse(file_handle, content_type=content_type, filename=filename)
+
 
 class DepartmentViewSet(BaseSettingsViewSet):
     queryset = Department.objects.select_related("hospital").all()
@@ -194,6 +257,12 @@ class ConfigurableStatusViewSet(BaseSettingsViewSet):
         if domain:
             qs = qs.filter(domain=domain)
         return qs
+
+
+class VitalSignDefinitionViewSet(BaseSettingsViewSet):
+    queryset = VitalSignDefinition.objects.all()
+    serializer_class = VitalSignDefinitionSerializer
+    settings_resource_type = "vital_definition"
 
 
 class SettingsAuditView(generics.ListAPIView):

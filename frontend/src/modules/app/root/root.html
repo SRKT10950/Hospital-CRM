@@ -1,13 +1,14 @@
-<template>
+﻿<template>
   <shared-toast-container></shared-toast-container>
   <template lwc:if={isBootstrapping}>
     <div class="bootstrap-wrap">
-      <shared-loading-state message="Initializing Healthcare CRM..."></shared-loading-state>
+      <shared-loading-state message={bootstrapMessage}></shared-loading-state>
     </div>
   </template>
 
   <template lwc:elseif={isUnauthenticated}>
     <shared-login-form
+      branding={branding}
       is-submitting={isLoggingIn}
       error-message={loginError}
       onlogin={handleLogin}
@@ -20,38 +21,55 @@
       current-path={currentPath}
       page-title={pageTitle}
       user={user}
+      branding={branding}
       is-logging-out={isLoggingOut}
       onnavigate={handleNavigate}
       onlogout={handleLogout}
     >
       <template lwc:if={isDashboard}>
-        <section class="dashboard-grid">
-          <article class="crm-card">
-            <h2 class="card-title">System Health</h2>
-            <template lwc:if={healthLoading}>
-              <shared-loading-state message="Checking backend status..."></shared-loading-state>
-            </template>
-            <template lwc:elseif={healthError}>
-              <shared-status-pill label="Unavailable" tone="danger"></shared-status-pill>
-              <p class="card-meta">{healthError}</p>
-            </template>
-            <template lwc:elseif={healthData}>
-              <div class="status-row">
-                <shared-status-pill label={healthStatusLabel} tone={healthTone}></shared-status-pill>
-                <span class="card-meta">API {healthData.api_version} · DB: {healthData.database}</span>
-              </div>
-            </template>
-          </article>
+        <section class="dashboard-home">
+          <div class="dashboard-welcome">
+            <div>
+              <span class="dashboard-eyebrow">CARE OPERATIONS</span>
+              <h2>Welcome back, {dashboardName}</h2>
+              <p>Coordinate patient flow, clinical care, admissions, and hospital services from one workspace.</p>
+            </div>
+            <div class="welcome-mark" aria-hidden="true"><span>+</span><small>CONNECTED<br />CARE</small></div>
+          </div>
 
-          <article class="crm-card">
-            <h2 class="card-title">Session &amp; Access</h2>
-            <p class="card-meta">Signed in as <strong>{user.username}</strong></p>
-            <p class="card-meta">Roles: {rolesDisplay}</p>
-            <p class="card-meta">Granted permissions: {permissionCount}</p>
-          </article>
+          <div class="dashboard-section-heading">
+            <div><h2>Hospital workspaces</h2><p>Open a team workspace to continue.</p></div>
+          </div>
+          <div class="dashboard-modules">
+            <template for:each={dashboardLinks} for:item="item">
+              <a key={item.id} href={item.path} data-path={item.path} class="module-card" onclick={handleDashboardNavigate}>
+                <span class="module-icon" aria-hidden="true">{item.icon}</span>
+                <span class="module-copy"><span class="module-group">{item.group}</span><strong>{item.label}</strong><span class="module-description">{item.description}</span></span>
+                <span class="module-arrow" aria-hidden="true">→</span>
+              </a>
+            </template>
+          </div>
+
+          <div class="dashboard-info-grid">
+            <article class="crm-card health-card">
+              <div class="info-card-heading"><span class="info-icon info-icon--teal" aria-hidden="true">⌁</span><div><h2 class="card-title">System status</h2><p class="card-meta">Service availability</p></div></div>
+              <template lwc:if={healthLoading}>
+                <shared-loading-state message="Checking hospital services..."></shared-loading-state>
+              </template>
+              <template lwc:elseif={healthError}>
+                <div class="status-row"><shared-status-pill label="Unavailable" tone="danger"></shared-status-pill><span class="card-meta">{healthError}</span></div>
+              </template>
+              <template lwc:elseif={healthData}>
+                <div class="health-detail"><shared-status-pill label={healthStatusLabel} tone={healthTone}></shared-status-pill><span>API {healthData.api_version}</span><span>Database · {healthData.database}</span></div>
+              </template>
+            </article>
+            <article class="crm-card access-card">
+              <div class="info-card-heading"><span class="info-icon info-icon--blue" aria-hidden="true">◉</span><div><h2 class="card-title">Your access</h2><p class="card-meta">Signed in as <strong>{user.username}</strong></p></div></div>
+              <div class="access-details"><span><strong>Role</strong>{rolesDisplay}</span><span><strong>Available workspaces</strong>{dashboardWorkspaceCount}</span></div>
+            </article>
+          </div>
         </section>
       </template>
-
       <template lwc:elseif={isPatientsRoute}>
         <patients-patient-page user={user}></patients-patient-page>
       </template>
@@ -86,6 +104,10 @@
 
       <template lwc:elseif={isPatientRecordRoute}>
         <records-patient-record-page user={user}></records-patient-record-page>
+      </template>
+
+      <template lwc:elseif={isUsersRoute}>
+        <accounts-users-page user={user}></accounts-users-page>
       </template>
 
       <template lwc:elseif={isSettingsRoute}>

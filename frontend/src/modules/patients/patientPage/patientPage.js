@@ -20,6 +20,18 @@ const GENDER_OPTIONS = [
   { value: 'prefer_not_to_say', label: 'Prefer not to say' },
 ];
 
+const BLOOD_GROUP_OPTIONS = [
+  { value: '', label: '-- Select Blood Group --' },
+  { value: 'A+', label: 'A+' },
+  { value: 'A-', label: 'A-' },
+  { value: 'B+', label: 'B+' },
+  { value: 'B-', label: 'B-' },
+  { value: 'AB+', label: 'AB+' },
+  { value: 'AB-', label: 'AB-' },
+  { value: 'O+', label: 'O+' },
+  { value: 'O-', label: 'O-' },
+];
+
 const EMPTY_FORM = {
   mrn: '',
   legal_name: '',
@@ -27,6 +39,7 @@ const EMPTY_FORM = {
   date_of_birth: '',
   age: '',
   gender: '',
+  blood_group: '',
   phone: '',
   email: '',
   address_line: '',
@@ -41,6 +54,7 @@ const COLUMNS = [
   { label: 'Legal Name', fieldName: 'legal_name' },
   { label: 'Age', fieldName: 'age' },
   { label: 'Gender', fieldName: 'genderLabel' },
+  { label: 'Blood Group', fieldName: 'bloodGroupLabel' },
   { label: 'Phone', fieldName: 'phone' },
   { label: 'Last Visit', fieldName: 'lastVisitDisplay' },
   { label: 'Status', fieldName: 'statusLabel' },
@@ -103,6 +117,7 @@ export default class PatientPage extends LightningElement {
     return this.patients.map((p) => ({
       ...p,
       genderLabel: genderMap[p.gender] || '—',
+      bloodGroupLabel: p.blood_group || '—',
       lastVisitDisplay: p.last_visit_date || 'No visits yet',
       statusLabel: p.is_active ? 'Active' : 'Inactive',
     }));
@@ -116,6 +131,13 @@ export default class PatientPage extends LightningElement {
     return GENDER_OPTIONS.map((opt) => ({
       ...opt,
       selected: opt.value === (this.form.gender || ''),
+    }));
+  }
+
+  get bloodGroupOptions() {
+    return BLOOD_GROUP_OPTIONS.map((opt) => ({
+      ...opt,
+      selected: opt.value === (this.form.blood_group || ''),
     }));
   }
 
@@ -180,6 +202,10 @@ export default class PatientPage extends LightningElement {
   get selectedGender() {
     const opt = GENDER_OPTIONS.find((o) => o.value === this.selectedPatient?.gender);
     return opt && opt.value ? opt.label : '—';
+  }
+
+  get selectedBloodGroup() {
+    return this.selectedPatient?.blood_group || '—';
   }
 
   get selectedPhone() {
@@ -275,6 +301,7 @@ export default class PatientPage extends LightningElement {
           ? String(this.selectedPatient.age)
           : '',
       gender: this.selectedPatient.gender || '',
+      blood_group: this.selectedPatient.blood_group || '',
       phone: this.selectedPatient.phone || '',
       email: this.selectedPatient.email || '',
       address_line: this.selectedPatient.address_line || '',
