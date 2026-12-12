@@ -169,8 +169,9 @@ class PaymentViewSet(viewsets.ModelViewSet):
             changed_fields={"advance_voucher": advance_voucher, "reprint": reprint},
         )
         receipt_no = payment.receipt.receipt_number if hasattr(payment, "receipt") else str(payment.id)[:12]
+        disposition = "inline" if request.query_params.get("inline") in ("1", "true", "yes") else "attachment"
         resp = HttpResponse(pdf_bytes, content_type="application/pdf")
-        resp["Content-Disposition"] = f'attachment; filename="{receipt_no}.pdf"'
+        resp["Content-Disposition"] = f'{disposition}; filename="{receipt_no}.pdf"'
         return resp
 
 

@@ -373,8 +373,6 @@ def render_payment_receipt_pdf(payment, *, advance_voucher: bool = False, reprin
         for note_line in payment.notes.replace("\r", "").split("\n")[:3]:
             text(note_line[:105], 40, payment_y, size=8, color=muted)
             payment_y -= 12
-    cashier = payment.received_by.get_full_name() or payment.received_by.username if payment.received_by else "Cashier"
-    text(f"Received by: {cashier}", 40, max(58, payment_y - 5), size=8, bold=True)
     return pdf.build(footer_text=hospital.pdf_footer_text)
 
 
