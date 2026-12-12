@@ -58,6 +58,9 @@ services:
       - private_storage:/app/private_storage
     expose:
       - "8000"
+    networks:
+      - default
+      - coolify
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=4)"]
       interval: 10s
@@ -119,3 +122,7 @@ services:
 volumes:
   private_storage:
   postgres_data:
+
+networks:
+  coolify:
+    external: true
