@@ -14,6 +14,7 @@ from apps.settings_catalog.models import DoctorProfile
 class OPDEncounter(BaseModel):
     STATUS_CHOICES = [
         ("in_progress", "In Progress"),
+        ("referred_to_ipd", "Referred to IPD"),
         ("finalized", "Finalized"),
     ]
 

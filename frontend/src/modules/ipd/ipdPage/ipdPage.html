@@ -94,7 +94,7 @@
           <button type="button" class="btn btn--secondary" onclick={backToCensus}>
             ← Back to Census
           </button>
-          <h2 class="workspace-title">{activeAdmission.admission_number}</h2>
+          <div><h2 class="workspace-title">Clinical View</h2><p class="muted">IPD admission · {activeAdmission.admission_number}</p></div>
           <shared-status-pill label={activeStatusLabel} tone={activeStatusTone}></shared-status-pill>
         </div>
         <div class="workspace-actions">
@@ -120,6 +120,18 @@
             </button>
           </template>
         </div>
+      </div>
+
+      <shared-patient-banner patient={patientBannerData}></shared-patient-banner>
+
+      <div class="card clinical-vitals-card">
+        <div class="clinical-section-heading"><div><h3 class="card-title">Latest Vitals</h3><p class="muted">Most recent inpatient observations by vital type</p></div></div>
+        <template lwc:if={hasSummaryVitals}>
+          <div class="clinical-table-wrap"><table class="clinical-table"><thead><tr><th>Vital</th><th>Reading</th><th>Recorded</th></tr></thead><tbody>
+            <template for:each={summaryVitals} for:item="v"><tr key={v.id}><th scope="row">{v.vital_label_snapshot}</th><td>{v.valueDisplay}</td><td>{v.effectiveDisplay}</td></tr></template>
+          </tbody></table></div>
+        </template>
+        <template lwc:else><p class="empty-vitals">No vitals recorded for this admission yet.</p></template>
       </div>
 
       <div class="card stay-summary">
@@ -158,7 +170,7 @@
       </div>
 
       <div class="card">
-        <h3 class="card-title">Vital Signs &amp; Chronological Trends</h3>
+          <h3 class="card-title">Vital History</h3>
         <table class="crm-table">
           <thead>
             <tr>

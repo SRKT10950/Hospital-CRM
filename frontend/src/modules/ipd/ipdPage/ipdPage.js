@@ -150,6 +150,32 @@ export default class IpdPage extends LightningElement {
     return `${this.activeAdmission.ward_name} - ${this.activeAdmission.bed_number}`;
   }
 
+  get patientBannerData() {
+    if (!this.activeAdmission) return null;
+    return {
+      legal_name: this.activeAdmission.patient_name,
+      mrn: this.activeAdmission.patient_mrn,
+      age: this.activeAdmission.patient_age,
+      gender: this.activeAdmission.patient_gender,
+      blood_group: this.activeAdmission.patient_blood_group,
+      phone: this.activeAdmission.patient_phone,
+    };
+  }
+
+  get summaryVitals() {
+    const latestByCode = new Map();
+    [...this.formattedVitals]
+      .sort((a, b) => new Date(b.effective_at || 0) - new Date(a.effective_at || 0))
+      .forEach((vital) => {
+        if (!latestByCode.has(vital.vital_code_snapshot)) latestByCode.set(vital.vital_code_snapshot, vital);
+      });
+    return [...latestByCode.values()].slice(0, 6);
+  }
+
+  get hasSummaryVitals() {
+    return this.summaryVitals.length > 0;
+  }
+
   get totalCapturedCharges() {
     const sum = (this.activeAdmission?.daily_charges || []).reduce(
       (acc, c) => acc + Number(c.line_total || 0),

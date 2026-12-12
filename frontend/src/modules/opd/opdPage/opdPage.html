@@ -6,9 +6,10 @@
 
     <template lwc:if={selectedEncounter}>
       <div class="workspace-header">
-        <button type="button" class="btn btn--secondary" onclick={backToQueue}>
-          ← Back to OPD Queue
-        </button>
+        <div class="clinical-heading">
+          <button type="button" class="btn btn--secondary" onclick={backToQueue}>← Back to OPD Queue</button>
+          <div><h2 class="page-heading">Clinical View</h2><p class="muted">OPD encounter · {selectedEncounter.visit_number}</p></div>
+        </div>
         <div class="workspace-actions">
           <shared-status-pill label={encounterStatusLabel} tone={encounterStatusTone}></shared-status-pill>
           <template lwc:if={canFinalize}>
@@ -25,6 +26,26 @@
       </div>
 
       <shared-patient-banner patient={patientBannerData}></shared-patient-banner>
+
+      <div class="card clinical-vitals-card">
+        <div class="clinical-section-heading"><div><h3 class="card-title">Vitals &amp; Observations</h3><p class="muted">Recorded during this encounter</p></div></div>
+        <template lwc:if={canEditDraft}>
+          <div class="obs-form">
+            <select aria-label="Observation type" name="code" onchange={handleObsInput}>
+              <template for:each={observationOptions} for:item="opt"><option key={opt.value} value={opt.value} selected={opt.selected}>{opt.label}</option></template>
+            </select>
+            <input type="number" step="any" name="value" placeholder="Value" value={obsForm.value} oninput={handleObsInput} />
+            <span class="unit-badge">{obsForm.unit}</span>
+            <button type="button" class="btn btn--secondary" onclick={handleAddObservation}>Add reading</button>
+          </div>
+        </template>
+        <template lwc:if={hasObservations}>
+          <div class="clinical-table-wrap"><table class="clinical-table"><thead><tr><th>Vital</th><th>Reading</th></tr></thead><tbody>
+            <template for:each={selectedEncounter.observations} for:item="obs"><tr key={obs.id}><th scope="row">{obs.code}</th><td>{obs.value} {obs.unit}</td></tr></template>
+          </tbody></table></div>
+        </template>
+        <template lwc:else><p class="empty-vitals">No observations recorded for this encounter yet.</p></template>
+      </div>
 
       <div class="workspace-grid">
         <div class="card">
@@ -96,43 +117,6 @@
         </div>
 
         <div class="side-stack">
-          <div class="card">
-            <h3 class="card-title">Vitals &amp; Observations</h3>
-            <template lwc:if={canEditDraft}>
-              <div class="obs-form">
-                <select aria-label="Observation type" name="code" onchange={handleObsInput}>
-                  <template for:each={observationOptions} for:item="opt">
-                    <option key={opt.value} value={opt.value} selected={opt.selected}>{opt.label}</option>
-                  </template>
-                </select>
-                <input
-                  type="number"
-                  step="any"
-                  name="value"
-                  placeholder="Value"
-                  value={obsForm.value}
-                  oninput={handleObsInput}
-                />
-                <span class="unit-badge">{obsForm.unit}</span>
-                <button type="button" class="btn btn--secondary" onclick={handleAddObservation}>Add</button>
-              </div>
-            </template>
-
-            <template lwc:if={hasObservations}>
-              <ul class="obs-list">
-                <template for:each={selectedEncounter.observations} for:item="obs">
-                  <li key={obs.id} class="obs-item">
-                    <strong>{obs.code}</strong>
-                    <span>{obs.value} {obs.unit}</span>
-                  </li>
-                </template>
-              </ul>
-            </template>
-            <template lwc:else>
-              <p class="muted">No observations recorded.</p>
-            </template>
-          </div>
-
           <template lwc:if={hasNoteVersions}>
             <div class="card">
               <h3 class="card-title">Note Version History</h3>

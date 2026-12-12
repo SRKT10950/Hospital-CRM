@@ -75,6 +75,10 @@ class IPDDailyChargeSerializer(serializers.ModelSerializer):
 class IPDAdmissionListSerializer(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.legal_name", read_only=True)
     patient_mrn = serializers.CharField(source="patient.mrn", read_only=True)
+    patient_age = serializers.IntegerField(source="patient.age", read_only=True, allow_null=True)
+    patient_gender = serializers.CharField(source="patient.gender", read_only=True, allow_null=True)
+    patient_blood_group = serializers.CharField(source="patient.blood_group", read_only=True, allow_blank=True)
+    patient_phone = serializers.CharField(source="patient.phone", read_only=True, allow_blank=True)
     doctor_name = serializers.CharField(source="admitting_doctor.full_name", read_only=True, default=None)
     ward_name = serializers.CharField(source="current_bed.ward.name", read_only=True, default=None)
     bed_number = serializers.CharField(source="current_bed.bed_number", read_only=True, default=None)
@@ -87,6 +91,10 @@ class IPDAdmissionListSerializer(serializers.ModelSerializer):
             "patient",
             "patient_name",
             "patient_mrn",
+            "patient_age",
+            "patient_gender",
+            "patient_blood_group",
+            "patient_phone",
             "admitting_doctor",
             "doctor_name",
             "admission_source",

@@ -85,6 +85,7 @@ class OPDEncounterDetailSerializer(serializers.ModelSerializer):
     patient_name = serializers.CharField(source="patient.legal_name", read_only=True)
     patient_age = serializers.IntegerField(source="patient.age", read_only=True)
     patient_gender = serializers.CharField(source="patient.gender", read_only=True)
+    patient_blood_group = serializers.CharField(source="patient.blood_group", read_only=True, allow_blank=True)
     patient_phone = serializers.CharField(source="patient.phone", read_only=True)
     doctor_name = serializers.CharField(source="doctor.full_name", read_only=True, default="")
     observations = ClinicalObservationSerializer(many=True, read_only=True)
@@ -103,6 +104,7 @@ class OPDEncounterDetailSerializer(serializers.ModelSerializer):
             "patient_name",
             "patient_age",
             "patient_gender",
+            "patient_blood_group",
             "patient_phone",
             "doctor",
             "doctor_name",

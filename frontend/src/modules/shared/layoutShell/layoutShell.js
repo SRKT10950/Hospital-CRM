@@ -24,10 +24,14 @@ export default class LayoutShell extends LightningElement {
 
   get navItems() {
     const active = (this.currentPath || '/').replace(/\/+$/, '') || '/';
+    let previousGroup = '';
     return (this.routes || []).map((route) => {
       const isCurrent = route.path === active;
+      const showGroup = route.group !== previousGroup;
+      previousGroup = route.group;
       return {
         ...route,
+        showGroup,
         linkClass: isCurrent ? 'nav-link nav-link--active' : 'nav-link',
         ariaCurrent: isCurrent ? 'page' : null,
       };
@@ -39,6 +43,12 @@ export default class LayoutShell extends LightningElement {
       return '';
     }
     return this.user.full_name || this.user.username || 'Staff';
+  }
+
+  get userInitials() {
+    const words = this.displayName.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) return 'ST';
+    return words.slice(0, 2).map((word) => word[0]).join('').toUpperCase();
   }
 
   get roleSummary() {

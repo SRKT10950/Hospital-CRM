@@ -1,4 +1,6 @@
 .invoice-page {
+  box-sizing: border-box;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -52,6 +54,11 @@
   gap: 0.5rem;
 }
 
+.toolbar { min-width: 0; }
+.toolbar-filters { flex: 1 1 520px; min-width: 0; }
+.toolbar-filters input[type="search"] { flex: 1 1 220px; min-width: min(220px, 100%); }
+.toolbar-filters select { flex: 0 1 150px; min-width: 130px; }
+
 .workspace-title {
   margin: 0;
   font-size: 1.25rem;
@@ -59,7 +66,7 @@
 
 .builder-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -75,6 +82,7 @@
 }
 
 .card {
+  min-width: 0;
   background: var(--color-surface, #ffffff);
   border: 1px solid var(--color-border, #d9e1e7);
   border-radius: var(--radius-md, 10px);
@@ -131,7 +139,12 @@
 }
 
 .table-wrap {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .crm-table {
@@ -254,4 +267,15 @@
   .no-print {
     display: none !important;
   }
+}
+
+@media (max-width: 640px) {
+  .toolbar { align-items: stretch; }
+  .toolbar-filters { flex-basis: 100%; }
+  .toolbar-filters input[type="search"] { flex-basis: 100%; }
+  .toolbar > .btn { width: 100%; min-height: 42px; }
+  .workspace-title-group, .workspace-actions { width: 100%; }
+  .workspace-actions > * { flex: 1 1 auto; }
+  .card { padding: 0.85rem; }
+  .print-sheet { padding: 1rem; }
 }

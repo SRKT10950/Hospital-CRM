@@ -1,4 +1,4 @@
-"""Automatic OPD Invoice generation at encounter completion/checkout."""
+"""Automatic OPD/Appointment Invoice generation."""
 import uuid
 from decimal import Decimal
 
@@ -10,7 +10,105 @@ from apps.core.exceptions import ConflictError
 from apps.invoices.models import Invoice, InvoiceLine
 from apps.invoices.services import _create_priced_line, _recalculate_invoice_totals, post_invoice
 from apps.opd.models import OPDEncounter
+from apps.reception.models import Appointment
 from apps.settings_catalog.models import InvoiceSequence
+
+
+@transaction.atomic
+def generate_invoice_for_appointment(
+    *,
+    appointment_id: uuid.UUID,
+    post_immediately: bool = True,
+    actor,
+    request=None,
+) -> Invoice:
+    """Create (and optionally post) an OPD consultation invoice when an appointment is created."""
+    appt = (
+        Appointment.objects.select_for_update(of=("self",))
+        .select_related("patient", "department", "department__hospital", "doctor")
+        .filter(id=appointment_id)
+        .first()
+    )
+    if appt is None:
+        raise NotFound("Appointment not found.")
+
+    existing = (
+        Invoice.objects.select_for_update()
+        .filter(appointment=appt)
+        .exclude(status="voided")
+        .first()
+    )
+    if existing is not None:
+        if post_immediately and existing.status == "draft":
+            return post_invoice(
+                invoice_id=existing.id,
+                idempotency_key=f"appt-auto-{appt.id}",
+                actor=actor,
+                request=request,
+            )
+        return existing
+
+    hospital = appt.department.hospital
+    fee = appt.doctor.consultation_fee if (appt.doctor and appt.doctor.consultation_fee is not None) else Decimal("0.00")
+
+    invoice = Invoice.objects.create(
+        hospital=hospital,
+        patient=appt.patient,
+        appointment=appt,
+        doctor=appt.doctor,
+        source_type="opd",
+        status="draft",
+        currency=hospital.currency,
+        notes=f"Appointment Consultation ({appt.department.name})",
+        policy_snapshot={
+            "generated_on": "appointment_created",
+            "appointment_id": str(appt.id),
+            "original_consultation_fee": f"{fee:.2f}",
+        },
+        created_by=actor,
+        updated_by=actor,
+    )
+
+    doc_label = f"OPD Consultation — {appt.doctor.full_name}" if appt.doctor else "OPD Consultation"
+    InvoiceLine.objects.create(
+        invoice=invoice,
+        line_type="consultation",
+        description_snapshot=doc_label,
+        quantity=Decimal("1.00"),
+        unit_price=fee,
+        discount_amount=Decimal("0.00"),
+        tax_rate_snapshot=Decimal("0.00"),
+        tax_amount=Decimal("0.00"),
+        line_total=fee,
+        sort_order=0,
+        created_by=actor,
+        updated_by=actor,
+    )
+
+    _recalculate_invoice_totals(invoice)
+    invoice.save()
+
+    record_audit_event(
+        action="invoices.appointment_auto_created",
+        resource_type="invoice",
+        resource_id=str(invoice.id),
+        actor=actor,
+        request=request,
+        changed_fields={
+            "appointment_id": str(appt.id),
+            "grand_total": str(invoice.grand_total),
+        },
+    )
+
+    if post_immediately and InvoiceSequence.objects.filter(hospital=hospital, is_active=True).exists():
+        return post_invoice(
+            invoice_id=invoice.id,
+            idempotency_key=f"appt-auto-{appt.id}",
+            actor=actor,
+            request=request,
+        )
+
+    return invoice
 
 
 @transaction.atomic
@@ -44,6 +142,35 @@ def generate_opd_invoice_for_encounter(
                 request=request,
             )
         return existing
+
+    if encounter.visit.appointment_id is not None:
+        appt_invoice = (
+            Invoice.objects.select_for_update()
+            .filter(appointment_id=encounter.visit.appointment_id)
+            .exclude(status="voided")
+            .first()
+        )
+        if appt_invoice is not None:
+            changed = False
+            if appt_invoice.visit_id is None:
+                appt_invoice.visit = encounter.visit
+                changed = True
+            if appt_invoice.encounter_id is None:
+                appt_invoice.encounter = encounter
+                changed = True
+            if changed:
+                appt_invoice.updated_by = actor
+                appt_invoice.save(update_fields=["visit", "encounter", "updated_by", "updated_at"])
+            if post_immediately and appt_invoice.status == "draft" and InvoiceSequence.objects.filter(
+                hospital=appt_invoice.hospital, is_active=True
+            ).exists():
+                return post_invoice(
+                    invoice_id=appt_invoice.id,
+                    idempotency_key=f"appt-auto-{encounter.visit.appointment_id}",
+                    actor=actor,
+                    request=request,
+                )
+            return appt_invoice
 
     hospital = encounter.visit.department.hospital
     orig_fee = encounter.original_consultation_fee or Decimal("0.00")

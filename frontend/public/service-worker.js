@@ -1,4 +1,4 @@
-const CACHE_NAME = 'healthcare-crm-shell-v1';
+const CACHE_NAME = 'healthcare-crm-shell-v3';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -38,5 +38,16 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (!APP_SHELL.includes(url.pathname)) return;
-  event.respondWith(caches.match(request).then((cached) => cached || fetch(request)));
+  // Network-first so rebuilt bundles and styles always load fresh when online
+  event.respondWith(
+    fetch(request, { cache: 'no-store' })
+      .then((response) => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(request)),
+  );
 });

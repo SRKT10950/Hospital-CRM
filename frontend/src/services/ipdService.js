@@ -34,6 +34,13 @@ export async function createAdmission(payload) {
   });
 }
 
+export async function referPatientForIpd(payload) {
+  return apiRequest('/ipd/admissions/refer/', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
 export async function confirmAdmission(admissionId, bedId) {
   return apiRequest(`/ipd/admissions/${admissionId}/confirm/`, {
     method: 'POST',

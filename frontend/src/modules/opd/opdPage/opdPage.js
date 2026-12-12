@@ -79,9 +79,14 @@ export default class OpdPage extends LightningElement {
   }
 
   get queueRows() {
+    const statusMap = {
+      in_progress: 'In Progress',
+      referred_to_ipd: 'Referred to IPD',
+      finalized: 'Finalized',
+    };
     return this.queue.map((item) => ({
       ...item,
-      encounterStatusLabel: item.encounter_status || 'Not Started',
+      encounterStatusLabel: statusMap[item.encounter_status] || item.encounter_status || 'Not Started',
     }));
   }
 
@@ -118,11 +123,17 @@ export default class OpdPage extends LightningElement {
   }
 
   get encounterStatusLabel() {
-    return this.isFinalized ? 'Finalized' : 'In Progress';
+    const status = this.selectedEncounter?.status;
+    if (status === 'finalized') return 'Finalized';
+    if (status === 'referred_to_ipd') return 'Referred to IPD';
+    return 'In Progress';
   }
 
   get encounterStatusTone() {
-    return this.isFinalized ? 'success' : 'warning';
+    const status = this.selectedEncounter?.status;
+    if (status === 'finalized') return 'success';
+    if (status === 'referred_to_ipd') return 'info';
+    return 'warning';
   }
 
   get patientBannerData() {
@@ -132,6 +143,7 @@ export default class OpdPage extends LightningElement {
       mrn: this.selectedEncounter.patient_mrn,
       age: this.selectedEncounter.patient_age,
       gender: this.selectedEncounter.patient_gender,
+      blood_group: this.selectedEncounter.patient_blood_group,
       phone: this.selectedEncounter.patient_phone,
     };
   }

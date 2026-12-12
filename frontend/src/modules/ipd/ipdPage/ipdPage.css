@@ -109,11 +109,27 @@
   font-size: 1.25rem;
 }
 
+.workspace-title-group > div { display: grid; gap: 3px; }
+.clinical-vitals-card { min-width: 0; }
+.clinical-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.clinical-section-heading .card-title { margin-bottom: 4px; }
+.clinical-table-wrap { width: 100%; overflow-x: auto; }
+.clinical-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.clinical-table th, .clinical-table td { padding: 11px 14px; text-align: left; border-bottom: 1px solid #e8eeee; white-space: nowrap; }
+.clinical-table thead th { background: #f6f9f8; color: #71838a; font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; }
+.clinical-table tbody th { font-weight: 650; }
+.clinical-table tbody tr:last-child th, .clinical-table tbody tr:last-child td { border-bottom: 0; }
+.empty-vitals { margin: 0; padding: 14px; color: #71838a; background: #f6f9f8; border-radius: 9px; }
+
 .stay-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 0.75rem;
 }
+
+.stay-summary > div { display: grid; gap: 5px; min-width: 0; }
+.stay-summary strong { font-weight: 650; overflow-wrap: anywhere; }
+.stay-summary .admission-reason { grid-column: 1 / -1; padding-top: .75rem; border-top: 1px solid #e8eeee; }
 
 .form-stack {
   display: flex;
@@ -182,4 +198,11 @@
   background: var(--color-brand-100, #e8f2f7);
   color: var(--color-brand-700, #174b68);
   border-color: var(--color-border, #d9e1e7);
+}
+
+@media (max-width: 720px) {
+  .workspace-header { align-items: flex-start; }
+  .workspace-title-group { align-items: flex-start; }
+  .clinical-section-heading { align-items: flex-start; }
+  .clinical-table th, .clinical-table td { padding: 10px; }
 }

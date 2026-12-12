@@ -116,6 +116,17 @@
             </div>
 
             <div class="field">
+              <label for="pm-blood-group">Blood Group</label>
+              <select id="pm-blood-group" name="blood_group" onchange={handleFieldInput}>
+                <template for:each={bloodGroupOptions} for:item="opt">
+                  <option key={opt.value} value={opt.value} selected={opt.selected}>
+                    {opt.label}
+                  </option>
+                </template>
+              </select>
+            </div>
+
+            <div class="field">
               <label for="pm-dob">Date of Birth</label>
               <input
                 id="pm-dob"
@@ -262,6 +273,7 @@
           <div><dt>Date of Birth</dt><dd>{selectedDob}</dd></div>
           <div><dt>Age</dt><dd>{selectedAge}</dd></div>
           <div><dt>Gender</dt><dd>{selectedGender}</dd></div>
+          <div><dt>Blood Group</dt><dd>{selectedBloodGroup}</dd></div>
           <div><dt>Phone</dt><dd>{selectedPhone}</dd></div>
           <div><dt>Email</dt><dd>{selectedEmail}</dd></div>
           <div><dt>Last Visit Date</dt><dd>{selectedLastVisit}</dd></div>

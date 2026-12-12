@@ -11,6 +11,20 @@ import { getCurrentPath, navigate, subscribeRouteChange } from '../../../router/
 import { getVisibleRoutes, matchRoute } from '../../../router/routes.js';
 import { applyBrandingToDocument, fetchPublicBranding } from '../../../services/brandingService.js';
 
+const DASHBOARD_DESCRIPTIONS = {
+  patients: 'Search the patient registry and maintain complete demographic records.',
+  reception: 'Coordinate arrivals, check-ins, and patient flow through the hospital.',
+  opd: "Review today's outpatient queue and manage consultation encounters.",
+  doctor: 'Open your assigned patient charts and document clinical care.',
+  ipd: 'Manage admissions, bed assignments, inpatient vitals, and daily charges.',
+  patient_record: 'Review the permitted longitudinal timeline and patient documents.',
+  invoices: 'Prepare and track patient invoices across care services.',
+  billing: 'Post payments and review balances across the revenue cycle.',
+  discharge: 'Coordinate discharge readiness, summaries, and follow-up.',
+  users: 'Manage staff accounts, roles, and access to hospital workflows.',
+  settings: 'Configure departments, services, wards, beds, and hospital defaults.',
+};
+
 export default class Root extends LightningElement {
   @track isBootstrapping = true;
   @track user = null;
@@ -89,6 +103,20 @@ export default class Root extends LightningElement {
 
   get visibleRoutes() {
     return getVisibleRoutes(this.user);
+  }
+
+  get dashboardName() {
+    return this.user?.full_name || this.user?.username || 'care team';
+  }
+
+  get dashboardLinks() {
+    return this.visibleRoutes
+      .filter((route) => route.id !== 'dashboard')
+      .map((route) => ({ ...route, description: DASHBOARD_DESCRIPTIONS[route.id] || 'Open this hospital workspace.' }));
+  }
+
+  get dashboardWorkspaceCount() {
+    return this.dashboardLinks.length;
   }
 
   get activeRoute() {
@@ -215,5 +243,10 @@ export default class Root extends LightningElement {
 
   handleNavigate(event) {
     navigate(event.detail.path);
+  }
+
+  handleDashboardNavigate(event) {
+    event.preventDefault();
+    navigate(event.currentTarget.dataset.path);
   }
 }

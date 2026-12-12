@@ -1,5 +1,6 @@
 import { LightningElement, api, track } from 'lwc';
 import { hasPermission } from '../../../services/authService.js';
+import { referPatientForIpd } from '../../../services/ipdService.js';
 import {
   getAuthorizedPatientSummary,
   getDoctorDashboard,
@@ -62,6 +63,10 @@ export default class DoctorPage extends LightningElement {
   @track bannerTone = 'success';
 
   @track patientSummary = null;
+  @track historyModalOpen = false;
+  @track ipdReferralModalOpen = false;
+  @track ipdReferralReason = '';
+  @track isReferring = false;
   @track activeEncounter = null;
   @track selectedVisitId = '';
   @track hasUnsavedChanges = false;
@@ -120,6 +125,10 @@ export default class DoctorPage extends LightningElement {
     return this.canManageOpd && this.activeEncounter && !this.isEncounterFinalized;
   }
 
+  get canReferIpd() {
+    return this.canManageOpd && this.isQueueTab && this.activeEncounter && !this.isEncounterFinalized;
+  }
+
   get encounterStatusLabel() {
     return this.isEncounterFinalized ? 'Finalized' : 'In Progress';
   }
@@ -140,6 +149,7 @@ export default class DoctorPage extends LightningElement {
     return (this.rows || []).map((r) => ({
       ...r,
       isSelected: r.id === this.selectedVisitId,
+      ariaCurrent: r.id === this.selectedVisitId ? 'true' : 'false',
       cardClass: r.id === this.selectedVisitId ? 'queue-item queue-item--active' : 'queue-item',
       waitLabel: `${r.waiting_minutes ?? 0} min`,
       visitTypeLabel: (r.visit_type || 'opd').toUpperCase(),
@@ -159,7 +169,32 @@ export default class DoctorPage extends LightningElement {
   }
 
   get hasObservations() {
-    return Array.isArray(this.activeEncounter?.observations) && this.activeEncounter.observations.length > 0;
+    return this.chartVitals.length > 0;
+  }
+
+  get chartVitals() {
+    const currentVitals = this.activeEncounter?.observations;
+    if (Array.isArray(currentVitals) && currentVitals.length > 0) return currentVitals;
+    const priorVitals = (this.patientSummary?.recent_encounters || []).find(
+      (encounter) => Array.isArray(encounter.observations) && encounter.observations.length > 0,
+    );
+    return priorVitals?.observations || [];
+  }
+
+  get vitalsSourceLabel() {
+    if (this.activeEncounter?.observations?.length) return 'Recorded for this visit';
+    const priorEncounter = (this.patientSummary?.recent_encounters || []).find(
+      (encounter) => Array.isArray(encounter.observations) && encounter.observations.length > 0,
+    );
+    return priorEncounter ? `Most recent readings from ${priorEncounter.visit_date}` : 'No previous readings';
+  }
+
+  get consultingLayoutClass() {
+    return this.isQueueTab ? 'consulting-layout' : 'consulting-layout consulting-layout--solo';
+  }
+
+  get patientDetailGridClass() {
+    return this.activeEncounter ? 'doc-grid doc-grid--with-form' : 'doc-grid doc-grid--chart-only';
   }
 
   get hasRecentEncounters() {
@@ -167,6 +202,61 @@ export default class DoctorPage extends LightningElement {
       Array.isArray(this.patientSummary?.recent_encounters) &&
       this.patientSummary.recent_encounters.length > 0
     );
+  }
+
+  openHistoryModal() {
+    this.historyModalOpen = true;
+  }
+
+  closeHistoryModal() {
+    this.historyModalOpen = false;
+  }
+
+  openIpdReferral() {
+    this.ipdReferralReason = this.docForm.diagnosis_summary || '';
+    this.ipdReferralModalOpen = true;
+  }
+
+  closeIpdReferral() {
+    if (this.isReferring) return;
+    this.ipdReferralModalOpen = false;
+  }
+
+  handleIpdReferralInput(event) {
+    this.ipdReferralReason = event.target.value;
+  }
+
+  async submitIpdReferral() {
+    const reason = this.ipdReferralReason.trim();
+    if (!reason) {
+      this.bannerTone = 'error';
+      this.bannerMessage = 'Enter a reason for the IPD referral.';
+      return;
+    }
+    const visit = this.rows.find((row) => row.id === this.selectedVisitId);
+    if (!this.patientSummary?.patient?.id || !this.selectedVisitId) return;
+
+    this.isReferring = true;
+    try {
+      const referral = await referPatientForIpd({
+        patient: this.patientSummary.patient.id,
+        admitting_doctor: this.activeEncounter?.doctor || visit?.assigned_doctor || null,
+        source_visit: this.activeEncounter?.visit || this.selectedVisitId,
+        admission_source: 'opd',
+        reason_for_admission: reason,
+        notes: [this.docForm.diagnosis_summary, this.docForm.clinical_notes]
+          .filter(Boolean)
+          .join('\n\n'),
+      });
+      this.ipdReferralModalOpen = false;
+      this.bannerTone = 'success';
+      this.bannerMessage = `IPD referral ${referral.admission_number} created.`;
+    } catch (err) {
+      this.bannerTone = 'error';
+      this.bannerMessage = err?.message || 'Unable to create the IPD referral.';
+    } finally {
+      this.isReferring = false;
+    }
   }
 
   async refreshAll() {
@@ -285,6 +375,8 @@ export default class DoctorPage extends LightningElement {
 
   backToDashboard() {
     if (!this.confirmDiscardIfDirty()) return;
+    this.historyModalOpen = false;
+    this.ipdReferralModalOpen = false;
     this.patientSummary = null;
     this.activeEncounter = null;
     this.selectedVisitId = '';
@@ -316,7 +408,14 @@ export default class DoctorPage extends LightningElement {
       this.activeEncounter = await finalizeEncounter(this.activeEncounter.id);
       this.syncDocForm(this.activeEncounter);
       this.bannerTone = 'success';
-      this.bannerMessage = 'Encounter finalized.';
+      this.bannerMessage = 'Visit finalized. Select the next patient from the queue.';
+      this.patientSummary = null;
+      this.historyModalOpen = false;
+      this.ipdReferralModalOpen = false;
+      this.activeEncounter = null;
+      this.selectedVisitId = '';
+      this.hasUnsavedChanges = false;
+      await this.refreshAll();
     } catch (err) {
       this.bannerTone = 'error';
       this.bannerMessage = err?.message || 'Unable to finalize encounter.';

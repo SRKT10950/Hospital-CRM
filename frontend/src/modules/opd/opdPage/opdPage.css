@@ -16,6 +16,20 @@
   padding: 14px 18px;
 }
 
+.clinical-heading { display: flex; align-items: center; gap: 14px; }
+.clinical-heading > div { display: grid; gap: 3px; }
+.clinical-heading .page-heading { font-size: 1.2rem; }
+.clinical-vitals-card { min-width: 0; }
+.clinical-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.clinical-section-heading .card-title { margin-bottom: 4px; }
+.clinical-table-wrap { width: 100%; overflow-x: auto; }
+.clinical-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.clinical-table th, .clinical-table td { padding: 11px 14px; text-align: left; border-bottom: 1px solid #e8eeee; white-space: nowrap; }
+.clinical-table thead th { background: #f6f9f8; color: #71838a; font-size: .75rem; letter-spacing: .04em; text-transform: uppercase; }
+.clinical-table tbody th { font-weight: 650; }
+.clinical-table tbody tr:last-child th, .clinical-table tbody tr:last-child td { border-bottom: 0; }
+.empty-vitals { margin: 0; padding: 14px; color: #71838a; background: #f6f9f8; border-radius: 9px; }
+
 .page-heading {
   margin: 0;
   font-size: 1.15rem;
@@ -200,4 +214,6 @@
   .form-row-2 {
     grid-template-columns: 1fr;
   }
+  .clinical-heading { align-items: flex-start; flex-wrap: wrap; }
+  .clinical-table th, .clinical-table td { padding: 10px; }
 }

@@ -2,11 +2,13 @@
 from django.db.models import Q
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.audit import record_audit_event
 from apps.core.permissions import HasCRMPermission
+from apps.doctor_portal.services import get_authorized_doctor_ids
 from apps.ipd.models import IPDAdmission, IPDVitalSign
 from apps.ipd.serializers import (
     IPDAdmissionCreateSerializer,
@@ -31,6 +33,8 @@ from apps.ipd.services import (
     transfer_bed,
 )
 from apps.ipd.vitals_services import amend_ipd_vital, record_ipd_vital, to_fhir_observation
+from apps.opd.models import OPDEncounter
+from apps.reception.models import Visit
 
 
 class IPDAdmissionViewSet(viewsets.ModelViewSet):
@@ -41,6 +45,7 @@ class IPDAdmissionViewSet(viewsets.ModelViewSet):
         "list": "ipd.view",
         "retrieve": "ipd.view",
         "create": "ipd.manage",
+        "refer_to_ipd": "opd.manage",
         "confirm": "ipd.manage",
         "transfer": "ipd.manage",
         "charges": "ipd.manage",
@@ -115,6 +120,58 @@ class IPDAdmissionViewSet(viewsets.ModelViewSet):
             admission_source=data.get("admission_source", "direct"),
             bed_id=data.get("bed"),
             reason_for_admission=data.get("reason_for_admission", ""),
+            notes=data.get("notes", ""),
+            actor=request.user,
+            request=request,
+        )
+        return Response(IPDAdmissionDetailSerializer(admission).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"], url_path="refer")
+    def refer_to_ipd(self, request):
+        """Let an authorized OPD doctor request IPD admission for an assigned visit."""
+        serializer = IPDAdmissionCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        source_visit_id = data.get("source_visit")
+        if not source_visit_id:
+            raise ValidationError({"source_visit": "An OPD visit is required for an IPD referral."})
+
+        visit = Visit.objects.filter(id=source_visit_id, patient_id=data["patient"]).first()
+        if visit is None:
+            raise ValidationError({"source_visit": "The visit does not belong to this patient."})
+
+        authorized_doctor_ids = get_authorized_doctor_ids(request.user)
+        encounter_doctor_id = OPDEncounter.objects.filter(visit=visit).values_list("doctor_id", flat=True).first()
+        if authorized_doctor_ids is not None:
+            if not authorized_doctor_ids or not (
+                visit.assigned_doctor_id in authorized_doctor_ids
+                or encounter_doctor_id in authorized_doctor_ids
+            ):
+                raise PermissionDenied("You can only refer patients assigned to you or your active delegation.")
+
+            admitting_doctor_id = data.get("admitting_doctor")
+            if admitting_doctor_id and admitting_doctor_id not in authorized_doctor_ids:
+                raise PermissionDenied("You can only refer under your own or delegated doctor profile.")
+            if not admitting_doctor_id:
+                admitting_doctor_id = (
+                    encounter_doctor_id
+                    if encounter_doctor_id in authorized_doctor_ids
+                    else visit.assigned_doctor_id
+                )
+        else:
+            admitting_doctor_id = data.get("admitting_doctor") or encounter_doctor_id or visit.assigned_doctor_id
+
+        reason = (data.get("reason_for_admission") or "").strip()
+        if not reason:
+            raise ValidationError({"reason_for_admission": "A clinical reason is required for an IPD referral."})
+
+        admission = create_admission(
+            patient_id=data["patient"],
+            hospital_id=None,
+            admitting_doctor_id=admitting_doctor_id,
+            source_visit_id=visit.id,
+            admission_source="opd",
+            reason_for_admission=reason,
             notes=data.get("notes", ""),
             actor=request.user,
             request=request,

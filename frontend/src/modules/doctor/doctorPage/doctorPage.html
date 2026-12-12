@@ -5,9 +5,11 @@
     </template>
 
     <template lwc:if={patientSummary}>
+      <div class={consultingLayoutClass}>
+        <div class="selected-workspace">
       <div class="doc-toolbar">
         <button type="button" class="btn btn--secondary" onclick={backToDashboard}>
-          ← Back to Doctor Queue
+          ← Close Chart
         </button>
         <template lwc:if={activeEncounter}>
           <div class="doc-badges">
@@ -19,10 +21,69 @@
 
       <shared-patient-banner patient={patientSummary.patient}></shared-patient-banner>
 
-      <div class="doc-grid">
+      <div class="card patient-chart-card">
+        <div class="vitals-heading">
+          <div>
+            <h3 class="card-title">Vitals</h3>
+            <p class="vitals-source">{vitalsSourceLabel}</p>
+          </div>
+          <button type="button" class="btn btn--secondary history-button" onclick={openHistoryModal}>
+            View History
+          </button>
+        </div>
+        <template lwc:if={hasObservations}>
+          <table class="vitals-table">
+            <thead>
+              <tr>
+                <th scope="col">Vital</th>
+                <th scope="col">Reading</th>
+              </tr>
+            </thead>
+            <tbody>
+            <template for:each={chartVitals} for:item="obs">
+              <tr key={obs.id}>
+                <th scope="row">{obs.code}</th>
+                <td>{obs.value} {obs.unit}</td>
+              </tr>
+            </template>
+            </tbody>
+          </table>
+        </template>
+        <template lwc:else>
+          <p class="muted vitals-empty">No vitals recorded for this patient yet.</p>
+        </template>
+      </div>
+
+      <div class="doc-work-panels">
+        <template lwc:if={isQueueTab}>
+          <aside class="card queue-panel" aria-label="Assigned patient queue">
+            <div class="queue-panel-header">
+              <div>
+                <h2 class="card-title">Today's queue</h2>
+                <p class="muted">Select a patient to switch charts.</p>
+              </div>
+              <span class="queue-count">{totalCount}</span>
+            </div>
+            <div class="queue-list">
+              <template for:each={queueItems} for:item="item">
+                <button key={item.id} type="button" class={item.cardClass} data-id={item.id} aria-current={item.ariaCurrent} onclick={handleQueueSelect}>
+                  <div class="queue-top">
+                    <strong>#{item.token_number} · {item.patient_name}</strong>
+                    <span class="muted">{item.waitLabel}</span>
+                  </div>
+                  <div class="queue-meta">
+                    <span>{item.patient_mrn} · {item.visitTypeLabel}</span>
+                    <span>{item.status}</span>
+                  </div>
+                </button>
+              </template>
+            </div>
+            <shared-pagination page={page} page-size={pageSize} total-count={totalCount} onpagechange={handlePageChange}></shared-pagination>
+          </aside>
+        </template>
         <template lwc:if={activeEncounter}>
-          <div class="card">
-            <h3 class="card-title">Current Encounter Documentation</h3>
+          <div class="card encounter-form-card">
+            <h3 class="card-title">Consultation notes</h3>
             <div class="form-stack">
               <div class="field">
                 <label for="doc-cc">Chief Complaint</label>
@@ -92,44 +153,65 @@
                     Save Draft
                   </button>
                   <button type="button" class="btn btn--primary" onclick={finalizeCurrentEncounter}>
-                    Finalize
+                    Finalize &amp; Close Visit
                   </button>
+                  <template lwc:if={canReferIpd}>
+                    <button type="button" class="btn btn--secondary" onclick={openIpdReferral}>
+                      Refer for IPD
+                    </button>
+                  </template>
                 </div>
               </template>
             </div>
           </div>
         </template>
 
-        <div class="card">
-          <h3 class="card-title">Vitals &amp; Authorized Patient Chart</h3>
-          <template lwc:if={hasObservations}>
-            <ul class="vitals-list">
-              <template for:each={activeEncounter.observations} for:item="obs">
-                <li key={obs.id} class="vital-chip">
-                  <strong>{obs.code}:</strong> {obs.value} {obs.unit}
-                </li>
-              </template>
-            </ul>
-          </template>
-          <template lwc:if={hasRecentEncounters}>
-            <ul class="chart-list">
-              <template for:each={patientSummary.recent_encounters} for:item="enc">
-                <li key={enc.id} class="chart-item">
-                  <div class="chart-top">
-                    <strong>{enc.visit_date} · {enc.department_name}</strong>
-                    <shared-status-pill label={enc.status} tone="neutral"></shared-status-pill>
-                  </div>
-                  <p class="chart-line"><strong>Complaint:</strong> {enc.chief_complaint}</p>
-                  <p class="chart-line"><strong>Diagnosis:</strong> {enc.diagnosis_summary}</p>
-                </li>
-              </template>
-            </ul>
-          </template>
-          <template lwc:else>
-            <p class="muted">No prior encounters recorded.</p>
-          </template>
+      </div>
         </div>
       </div>
+      <shared-modal open={historyModalOpen} title="Patient History" onclose={closeHistoryModal}>
+        <template lwc:if={hasRecentEncounters}>
+          <ul class="chart-list history-list">
+            <template for:each={patientSummary.recent_encounters} for:item="enc">
+              <li key={enc.id} class="chart-item">
+                <div class="chart-top">
+                  <strong>{enc.visit_date} · {enc.department_name}</strong>
+                  <shared-status-pill label={enc.status} tone="neutral"></shared-status-pill>
+                </div>
+                <p class="chart-line"><strong>Complaint:</strong> {enc.chief_complaint}</p>
+                <p class="chart-line"><strong>Diagnosis:</strong> {enc.diagnosis_summary}</p>
+              </li>
+            </template>
+          </ul>
+        </template>
+        <template lwc:else>
+          <p class="muted">No prior encounters recorded.</p>
+        </template>
+        <div slot="footer" class="history-modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeHistoryModal}>Close</button>
+        </div>
+      </shared-modal>
+      <shared-modal open={ipdReferralModalOpen} title="Refer Patient for IPD" onclose={closeIpdReferral}>
+        <div class="form-stack">
+          <p class="muted">This creates an inpatient admission request for the selected patient and links it to this OPD visit.</p>
+          <div class="field">
+            <label for="ipd-referral-reason">Reason for admission</label>
+            <textarea
+              id="ipd-referral-reason"
+              rows="3"
+              oninput={handleIpdReferralInput}
+              placeholder="Enter the clinical reason for inpatient care"
+            >{ipdReferralReason}</textarea>
+          </div>
+        </div>
+        <div slot="footer" class="history-modal-actions">
+          <button type="button" class="btn btn--secondary" onclick={closeIpdReferral}>Cancel</button>
+          <button type="button" class="btn btn--primary" disabled={isReferring} onclick={submitIpdReferral}>
+            <template lwc:if={isReferring}>Submitting...</template>
+            <template lwc:else>Submit IPD Referral</template>
+          </button>
+        </div>
+      </shared-modal>
     </template>
     <template lwc:else>
       <div class="summary-grid">

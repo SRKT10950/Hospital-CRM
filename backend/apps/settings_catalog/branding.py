@@ -1,4 +1,5 @@
 """Hospital branding cache, upload validation, and private asset storage."""
+import os
 import uuid
 from pathlib import Path
 
@@ -53,21 +54,22 @@ def get_cached_branding() -> dict:
 
     hospital = HospitalProfile.objects.filter(is_active=True).order_by("created_at").first()
     if hospital is None:
+        display_name = os.environ.get("HOSPITAL_DISPLAY_NAME", "Healthcare CRM")
         data = {
-            "legal_name": "Healthcare CRM",
-            "display_name": "Healthcare CRM",
-            "short_name": "Healthcare CRM",
-            "browser_title": "Healthcare CRM",
+            "legal_name": os.environ.get("HOSPITAL_LEGAL_NAME", display_name),
+            "display_name": display_name,
+            "short_name": os.environ.get("HOSPITAL_SHORT_NAME", display_name),
+            "browser_title": os.environ.get("HOSPITAL_BROWSER_TITLE", display_name),
             "primary_color": "#1f6688",
             "secondary_color": "#174b68",
             "accent_color": "#167d78",
-            "timezone": "Asia/Kolkata",
-            "currency": "INR",
-            "gstin": "",
-            "registration_number": "",
-            "address": "",
-            "phone": "",
-            "email": "",
+            "timezone": os.environ.get("TIME_ZONE", "Asia/Kolkata"),
+            "currency": os.environ.get("HOSPITAL_CURRENCY", "INR"),
+            "gstin": os.environ.get("HOSPITAL_GSTIN", ""),
+            "registration_number": os.environ.get("HOSPITAL_REGISTRATION_NUMBER", ""),
+            "address": os.environ.get("HOSPITAL_ADDRESS", ""),
+            "phone": os.environ.get("HOSPITAL_PHONE", ""),
+            "email": os.environ.get("HOSPITAL_EMAIL", ""),
             "pdf_header_text": "",
             "pdf_footer_text": "",
             "logo_url": "",

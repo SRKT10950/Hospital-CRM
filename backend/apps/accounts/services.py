@@ -109,7 +109,7 @@ def _sync_doctor_profile(
             locked_doc.specialization = data["specialization"]
         if "consultation_fee" in data and data["consultation_fee"] is not None:
             locked_doc.consultation_fee = Decimal(str(data["consultation_fee"]))
-        locked_doc.is_active = True
+        locked_doc.is_active = user.is_active
         locked_doc.updated_by = actor
         locked_doc.version += 1
         locked_doc.save()
@@ -275,11 +275,28 @@ def set_user_active_state(*, user_id: uuid.UUID, active: bool, actor, request=No
 
     user.is_active = active
     user.save(update_fields=["is_active", "updated_at"])
+
+    changed_fields = {}
+    locked_doc = DoctorProfile.objects.select_for_update().filter(user=user).first()
+    if locked_doc is not None:
+        has_doctor_role = user.user_roles.filter(
+            is_active=True, role__code__iexact="doctor", role__is_active=True
+        ).exists()
+        target_doc_active = active and has_doctor_role
+        if locked_doc.is_active != target_doc_active:
+            locked_doc.is_active = target_doc_active
+            locked_doc.updated_by = actor
+            locked_doc.version += 1
+            locked_doc.save(update_fields=["is_active", "updated_by", "version", "updated_at"])
+            changed_fields["doctor_profile_id"] = str(locked_doc.id)
+            changed_fields["doctor_is_active"] = target_doc_active
+
     record_audit_event(
         action="accounts.user_reactivated" if active else "accounts.user_deactivated",
         resource_type="user",
         resource_id=str(user.id),
         actor=actor,
         request=request,
+        changed_fields=changed_fields,
     )
     return user
