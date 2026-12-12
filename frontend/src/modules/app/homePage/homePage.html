@@ -1,0 +1,153 @@
+<template>
+  <main class="public-home">
+    <header class="home-header">
+      <a class="home-brand" href="/" aria-label={brandName}>
+        <template lwc:if={logoUrl}>
+          <img class="home-logo" src={logoUrl} alt="" />
+        </template>
+        <template lwc:else>
+          <span class="brand-symbol" aria-hidden="true"><span></span></span>
+        </template>
+        <span class="brand-copy"><strong>{brandName}</strong><small>HOSPITAL &amp; CLINICAL CARE</small></span>
+      </a>
+
+      <nav class="home-actions" aria-label="Main actions">
+        <button class="appointment-link" type="button" onclick={openBooking}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v3m10-3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13H4V6a1 1 0 0 1 1-1Z" /></svg>
+          <span>{appointmentLabel}</span>
+        </button>
+        <button class="staff-link" type="button" onclick={handleStaffLogin}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m10-9h5a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-5" /></svg>
+          <span>Staff sign in</span>
+        </button>
+      </nav>
+    </header>
+
+    <section class="home-hero" aria-labelledby="home-title">
+      <div class="hero-copy">
+        <template lwc:if={phone}>
+          <a class="emergency-chip" href={phoneHref}>
+            <span class="pulse-dot" aria-hidden="true"></span>
+            FRONT DESK <b>{phone}</b>
+          </a>
+        </template>
+        <p class="hero-kicker">WELCOME TO {brandName}</p>
+        <h1 id="home-title">Care that keeps<br />every step <em>connected.</em></h1>
+        <p class="hero-description">A more coordinated hospital experience for patients, families, and the care teams looking after them.</p>
+        <div class="hero-buttons">
+          <button class="primary-cta" type="button" onclick={openBooking}>
+            <span>{appointmentLabel}</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+          </button>
+          <a class="secondary-cta" href="#care">Explore our care</a>
+        </div>
+        <div class="hero-note"><span class="note-check" aria-hidden="true">✓</span> Thoughtful care, coordinated around you</div>
+      </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+        <div class="art-sun"></div>
+        <div class="hospital-illustration">
+          <div class="hospital-roof"></div>
+          <div class="hospital-building">
+            <div class="hospital-sign"><span class="sign-cross">+</span><span>{brandName}</span></div>
+            <div class="hospital-windows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="hospital-entry"><span></span></div>
+          </div>
+          <div class="art-ground"></div>
+        </div>
+        <div class="floating-care-card care-card-top"><span class="care-card-icon icon-teal">+</span><span><b>Care, coordinated</b><small>Across every visit</small></span></div>
+        <div class="floating-care-card care-card-bottom"><span class="care-card-icon icon-blue"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6" /></svg></span><span><b>Here for your health</b><small>People at the centre</small></span></div>
+        <div class="art-spark spark-one">✦</div><div class="art-spark spark-two">✧</div>
+      </div>
+      <div class="hero-bottom-glow"></div>
+    </section>
+
+    <section class="care-section" id="care" aria-labelledby="care-title">
+      <div class="section-intro">
+        <div><p class="section-kicker">YOUR CARE JOURNEY</p><h2 id="care-title">Support at every stage of care</h2></div>
+        <p>Find the right point of care, with hospital teams working together to support your visit.</p>
+      </div>
+      <div class="care-grid">
+        <article class="care-card-item">
+          <span class="service-icon service-opd"><svg viewBox="0 0 24 24"><path d="M8 3h8v4h4v14H4V7h4V3Zm0 4h8M12 11v6m-3-3h6" /></svg></span>
+          <span class="service-index">01 / OUTPATIENT</span>
+          <h3>OPD consultations</h3>
+          <p>Connect with the right team for consultations, follow-ups, and ongoing care.</p>
+          <button type="button" class="service-link service-button" onclick={openBooking}>Plan a visit <span aria-hidden="true">↗</span></button>
+        </article>
+        <article class="care-card-item">
+          <span class="service-icon service-ipd"><svg viewBox="0 0 24 24"><path d="M3 20V6m0 10h18v4M3 11h18v5M7 11V8h5a3 3 0 0 1 3 3m-8 5v2m11-2v2" /></svg></span>
+          <span class="service-index">02 / INPATIENT</span>
+          <h3>Inpatient care</h3>
+          <p>Care teams coordinate admissions and support patients throughout their stay.</p>
+          <a href="#contact" class="service-link">Contact the hospital <span aria-hidden="true">↗</span></a>
+        </article>
+        <article class="care-card-item">
+          <span class="service-icon service-records"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5" /></svg></span>
+          <span class="service-index">03 / CONTINUITY</span>
+          <h3>Connected care</h3>
+          <p>Reception and clinical teams share a coordinated view of the care journey.</p>
+          <button type="button" class="service-link service-button" onclick={handleStaffLogin}>Staff sign in <span aria-hidden="true">↗</span></button>
+        </article>
+      </div>
+    </section>
+
+    <footer class="home-footer" id="contact">
+      <div class="footer-brand"><span class="footer-mark" aria-hidden="true">+</span><span><strong>{brandName}</strong><small>Care, connected.</small></span></div>
+      <template lwc:if={hasContactDetails}>
+        <div class="footer-contact">
+          <template lwc:if={address}><span>{address}</span></template>
+          <template lwc:if={phone}><a href={phoneHref}>{phone}</a></template>
+          <template lwc:if={email}><a href={emailHref}>{email}</a></template>
+        </div>
+      </template>
+      <button type="button" class="footer-staff" onclick={handleStaffLogin}>Staff portal <span aria-hidden="true">→</span></button>
+    </footer>
+
+    <template lwc:if={bookingOpen}>
+      <div class="booking-backdrop" role="presentation" onclick={closeBooking}>
+        <section class="booking-dialog" role="dialog" aria-modal="true" aria-labelledby="booking-title" onclick={stopDialogClick}>
+          <header class="booking-heading">
+            <div><span class="booking-kicker">OPD APPOINTMENTS</span><h2 id="booking-title">Book an OPD appointment</h2><p>Choose how you would like to continue.</p></div>
+            <button type="button" class="booking-close" aria-label="Close booking" onclick={closeBooking}>×</button>
+          </header>
+
+          <template lwc:if={bookingLoading}>
+            <div class="booking-loading"><span class="loading-ring"></span><span>Preparing secure booking...</span></div>
+          </template>
+          <template lwc:elseif={bookingSuccess}>
+            <div class="booking-success" role="status"><span class="success-mark">✓</span><h3>Booking received</h3><p>{bookingSuccess}</p><button type="button" class="booking-submit" onclick={closeBooking}>Done</button></div>
+          </template>
+          <template lwc:else>
+            <template lwc:if={bookingError}><div class="booking-error" role="alert">{bookingError}</div></template>
+            <form class="booking-form" onsubmit={handleBookingSubmit} novalidate>
+              <div class="booking-mode-switch" role="group" aria-label="Patient type">
+                <button type="button" class={returningPatientTabClass} data-mode="returning" aria-pressed={isReturningPatient} onclick={selectBookingMode}>Returning patient</button>
+                <button type="button" class={newPatientTabClass} data-mode="new" aria-pressed={isNewPatient} onclick={selectBookingMode}>New patient</button>
+              </div>
+              <div class="booking-grid">
+                <template lwc:if={isReturningPatient}>
+                  <label class="booking-field"><span>Patient ID / UHID</span><input type="text" name="patient_id" data-field="patient_id" value={bookingForm.patient_id} autocomplete="username" maxlength="64" required oninput={handleBookingField} /></label>
+                  <label class="booking-field"><span>Patient portal password</span><input type="password" name="password" data-field="password" value={bookingForm.password} autocomplete="current-password" maxlength="128" required oninput={handleBookingField} /></label>
+                </template>
+                <template lwc:if={isNewPatient}>
+                  <label class="booking-field"><span>Full name</span><input type="text" name="legal_name" data-field="legal_name" value={bookingForm.legal_name} autocomplete="name" maxlength="200" required oninput={handleBookingField} /></label>
+                  <label class="booking-field"><span>Mobile number</span><input type="tel" name="phone" data-field="phone" value={bookingForm.phone} autocomplete="tel" maxlength="32" required oninput={handleBookingField} /></label>
+                  <label class="booking-field booking-field--wide"><span>Email <small>(optional)</small></span><input type="email" name="email" data-field="email" value={bookingForm.email} autocomplete="email" maxlength="254" oninput={handleBookingField} /></label>
+                </template>
+                <label class="booking-field"><span>Department</span><select name="department" data-field="department" required onchange={handleBookingField}><option value="" selected={departmentPlaceholderSelected}>Choose a department</option><template for:each={departmentOptions} for:item="department"><option key={department.id} value={department.id} selected={department.selected}>{department.name}</option></template></select></label>
+                <label class="booking-field"><span>Doctor <small>(optional)</small></span><select name="doctor" data-field="doctor" onchange={handleBookingField} disabled={doctorDisabled}><option value="" selected={doctorPlaceholderSelected}>Any available doctor</option><template for:each={doctorOptions} for:item="doctor"><option key={doctor.id} value={doctor.id} selected={doctor.selected}>{doctor.full_name}<template lwc:if={doctor.specialization}> · {doctor.specialization}</template></option></template></select></label>
+                <label class="booking-field booking-field--wide"><span>Preferred appointment date and time</span><input type="datetime-local" name="scheduled_at" data-field="scheduled_at" value={bookingForm.scheduled_at} min={minAppointmentDateTime} max={maxAppointmentDateTime} required oninput={handleBookingField} /></label>
+              </div>
+              <label class="booking-honeypot" aria-hidden="true">Website<input type="text" name="website" data-field="website" tabindex="-1" autocomplete="off" oninput={handleBookingField} /></label>
+              <template lwc:if={isReturningPatient}><p class="booking-security">Your patient ID and password are checked securely. We never show patient records on this page. No portal access yet? <template lwc:if={phone}><a href={phoneHref}>Contact reception</a></template><template lwc:else>Contact hospital reception to set up portal access.</template></p></template>
+              <template lwc:if={isNewPatient}><p class="booking-security">Reception will verify your details before creating a patient profile or confirming your appointment request.</p></template>
+              <button type="submit" class="booking-submit" disabled={bookingSubmitDisabled}><template lwc:if={bookingSubmitting}>Submitting securely...</template><template lwc:else><template lwc:if={isNewPatient}>Request appointment</template><template lwc:else>Confirm appointment</template></template></button>
+            </form>
+          </template>
+        </section>
+      </div>
+    </template>
+  </main>
+</template>

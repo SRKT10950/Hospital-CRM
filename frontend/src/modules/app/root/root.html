@@ -6,6 +6,10 @@
     </div>
   </template>
 
+  <template lwc:elseif={showPublicHome}>
+    <app-home-page branding={branding} onstafflogin={handleStaffLogin}></app-home-page>
+  </template>
+
   <template lwc:elseif={isUnauthenticated}>
     <shared-login-form
       branding={branding}

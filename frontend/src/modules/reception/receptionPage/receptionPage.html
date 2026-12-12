@@ -53,6 +53,9 @@
 
       <template lwc:if={canManage}>
         <div class="action-group">
+          <button type="button" class="btn btn--secondary" onclick={togglePublicRequests}>
+            New patient requests ({pendingPublicRequestCount})
+          </button>
           <button type="button" class="btn btn--primary" onclick={openAppointmentModal}>
             + Book Appointment
           </button>
@@ -62,6 +65,25 @@
         </div>
       </template>
     </div>
+
+    <template lwc:if={showPublicRequests}>
+      <section class="appt-table-wrap public-request-panel" aria-label="New patient appointment requests">
+        <div class="public-request-heading"><div><h3>New patient requests</h3><p>Verify the details before creating a patient profile and appointment.</p></div></div>
+        <template lwc:if={requestsError}><div class="alert alert--error" role="alert">{requestsError}</div></template>
+        <template lwc:if={hasPublicRequests}>
+          <table class="appt-table"><thead><tr><th>Patient</th><th>Contact</th><th>Department / Doctor</th><th>Requested time</th><th>Review</th></tr></thead>
+            <tbody><template for:each={formattedPublicRequests} for:item="row"><tr key={row.id}>
+              <td><div class="cell-primary">{row.legal_name}</div><div class="cell-sub">Requested {row.created_at}</div></td>
+              <td><div>{row.phone}</div><div class="cell-sub">{row.email}</div></td>
+              <td><div class="cell-primary">{row.department_name}</div><div class="cell-sub">{row.doctor_name}</div></td>
+              <td>{row.requestedTime}</td>
+              <td><div class="action-group"><button type="button" class="btn btn--primary" data-id={row.id} data-action="confirm" disabled={reviewingRequestId} onclick={reviewPublicRequest}>Confirm</button><button type="button" class="btn btn--danger" data-id={row.id} data-action="decline" disabled={reviewingRequestId} onclick={reviewPublicRequest}>Decline</button></div></td>
+            </tr></template></tbody>
+          </table>
+        </template>
+        <template lwc:else><div class="empty-state">No new patient requests are waiting for review.</div></template>
+      </section>
+    </template>
 
     <template lwc:if={isLoading}>
       <shared-loading-state message="Loading appointments..."></shared-loading-state>

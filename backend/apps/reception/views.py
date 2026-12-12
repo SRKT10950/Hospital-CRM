@@ -20,7 +20,9 @@ from apps.invoices.models import Invoice
 from apps.invoices.services import _recalculate_invoice_totals, create_invoice_adjustment
 from apps.opd.models import ClinicalObservation, OPDEncounter
 from apps.opd.services import start_encounter_from_visit
-from apps.reception.models import Appointment, Visit
+from apps.patients.models import Patient
+from apps.patients.services import create_patient
+from apps.reception.models import Appointment, PublicAppointmentRequest, Visit
 from apps.reception.serializers import (
     ApplyAppointmentDiscountSerializer,
     AppointmentCheckInSerializer,
@@ -49,6 +51,74 @@ VITAL_UNITS = {
     "weight_kg": "kg",
     "height_cm": "cm",
 }
+
+
+class PublicAppointmentRequestView(APIView):
+    """Reception review queue for unverified public appointment requests."""
+
+    permission_classes = [HasCRMPermission]
+    required_permission = "reception.manage"
+
+    def get(self, request):
+        requests = PublicAppointmentRequest.objects.filter(status="pending").select_related(
+            "department", "doctor"
+        ).order_by("created_at")
+        return Response({"results": [{
+            "id": str(item.id), "legal_name": item.legal_name, "phone": item.phone,
+            "email": item.email, "department_name": item.department.name,
+            "doctor_name": item.doctor.full_name if item.doctor else "Any available",
+            "scheduled_at": item.scheduled_at, "created_at": item.created_at,
+        } for item in requests]})
+
+    @transaction.atomic
+    def post(self, request, pk, action):
+        item = PublicAppointmentRequest.objects.select_for_update(of=("self",)).select_related(
+            "department", "doctor"
+        ).filter(pk=pk).first()
+        if item is None:
+            return Response({"detail": "Request not found."}, status=status.HTTP_404_NOT_FOUND)
+        if item.status != "pending":
+            return Response({"detail": "This request has already been reviewed."}, status=status.HTTP_409_CONFLICT)
+
+        if action == "decline":
+            item.status = "declined"
+            item.reviewed_at = timezone.now()
+            item.reviewed_by = request.user
+            item.updated_by = request.user
+            item.save(update_fields=["status", "reviewed_at", "reviewed_by", "updated_by", "updated_at"])
+            return Response({"message": "Request declined."})
+        if action != "confirm":
+            return Response({"detail": "Invalid action."}, status=status.HTTP_400_BAD_REQUEST)
+
+        matches = Patient.objects.select_for_update().filter(
+            is_active=True, merged_into__isnull=True, phone=item.phone,
+            legal_name__iexact=item.legal_name,
+        )
+        patient = matches.first()
+        if patient is None:
+            patient = create_patient(validated_data={
+                "legal_name": item.legal_name, "phone": item.phone, "email": item.email,
+            }, actor=request.user, request=request)
+
+        duplicate = Appointment.objects.filter(
+            patient=patient, department=item.department,
+            scheduled_at__date=timezone.localdate(item.scheduled_at),
+            status__in=("scheduled", "checked_in"),
+        ).exists()
+        if duplicate:
+            return Response({"detail": "This patient already has an active appointment for that department and date."}, status=status.HTTP_409_CONFLICT)
+
+        appointment = create_appointment(validated_data={
+            "patient": patient, "department": item.department, "doctor": item.doctor,
+            "scheduled_at": item.scheduled_at, "source": "online", "notes": "",
+        }, actor=request.user, request=request)
+        item.status = "confirmed"
+        item.reviewed_at = timezone.now()
+        item.reviewed_by = request.user
+        item.appointment = appointment
+        item.updated_by = request.user
+        item.save(update_fields=["status", "reviewed_at", "reviewed_by", "appointment", "updated_by", "updated_at"])
+        return Response({"message": "Request confirmed and appointment created.", "patient_mrn": patient.mrn})
 
 
 def _parse_date_param(raw: str | None) -> date:

@@ -98,6 +98,17 @@ CHANNEL_LAYERS = {
         else {"BACKEND": "channels.layers.InMemoryChannelLayer"}
     )
 }
+CACHES = {
+    "default": (
+        {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": CHANNEL_REDIS_URL,
+            "KEY_PREFIX": "hospital_crm",
+        }
+        if CHANNEL_REDIS_URL
+        else {"BACKEND": "django.core.cache.backends.locmem.LocMemCache", "LOCATION": "hospital-crm-local"}
+    )
+}
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DB_HOST = os.environ.get("DB_HOST", "").strip()
@@ -176,6 +187,7 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "apps.core.exceptions.custom_exception_handler",
     "DEFAULT_PAGINATION_CLASS": "apps.core.pagination.StandardResultsSetPagination",
     "PAGE_SIZE": 25,
+    "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "2")),
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],

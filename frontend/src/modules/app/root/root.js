@@ -101,6 +101,10 @@ export default class Root extends LightningElement {
     return !this.isBootstrapping && !this.user;
   }
 
+  get showPublicHome() {
+    return this.isUnauthenticated && this.currentPath !== '/login';
+  }
+
   get visibleRoutes() {
     return getVisibleRoutes(this.user);
   }
@@ -231,6 +235,7 @@ export default class Root extends LightningElement {
     this.loginError = '';
     try {
       this.user = await login(username, password);
+      if (this.currentPath === '/login') navigate('/');
       this.loadHealth();
     } catch (err) {
       this.loginError = err?.message || 'Sign in failed. Please check your credentials.';
@@ -253,6 +258,10 @@ export default class Root extends LightningElement {
 
   handleNavigate(event) {
     navigate(event.detail.path);
+  }
+
+  handleStaffLogin() {
+    navigate('/login');
   }
 
   handleDashboardNavigate(event) {

@@ -398,3 +398,9 @@
     grid-template-columns: 1fr;
   }
 }
+.public-request-panel { margin-bottom: 18px; overflow-x: auto; }
+.public-request-heading { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid var(--border-color, #e6eaf0); }
+.public-request-heading h3 { margin: 0; font-size: 1rem; }
+.public-request-heading p { margin: 5px 0 0; color: var(--text-secondary, #667085); font-size: .82rem; }
+.public-request-panel .action-group { display: flex; gap: 7px; }
+@media (max-width: 720px) { .public-request-panel .appt-table { min-width: 760px; } }

@@ -20,7 +20,7 @@ class SimpleA4PdfBuilder:
     """Minimal, dependency-free multi-page A4 PDF 1.4 writer."""
 
     def __init__(self):
-        self.pages: list[list[tuple[str, int, int, int, str]]] = [[]]
+        self.pages: list[list[tuple]] = [[]]
         self.y = START_Y
 
     def _new_page(self):
@@ -31,11 +31,20 @@ class SimpleA4PdfBuilder:
         if self.y < BOTTOM_Y:
             self._new_page()
         font = "F2" if bold else "F1"
-        self.pages[-1].append((font, size, x, self.y, text))
+        self.pages[-1].append(("text", font, size, x, self.y, text))
         self.y -= step
 
     def add_divider(self, step: int = 10):
         self.add_line("-" * 92, size=8, step=step)
+
+    def add_text_at(self, text: str, *, x: int, y: int, size: int = 10, bold: bool = False):
+        self.pages[-1].append(("text", "F2" if bold else "F1", size, x, y, text))
+
+    def add_rule_at(self, *, x1: int, y1: int, x2: int, y2: int, color=(0.86, 0.90, 0.93), width: float = 0.7):
+        self.pages[-1].append(("line", x1, y1, x2, y2, color, width))
+
+    def add_rect_at(self, *, x: int, y: int, width: int, height: int, fill=(0.95, 0.97, 0.98), stroke=None):
+        self.pages[-1].append(("rect", x, y, width, height, fill, stroke))
 
     def build(self, *, footer_text: str = "") -> bytes:
         total_pages = len(self.pages)
@@ -52,8 +61,33 @@ class SimpleA4PdfBuilder:
             page_obj_num = 5 + idx * 2
             content_obj_num = 6 + idx * 2
             stream_lines = []
-            for font, size, x, y, text in items:
-                stream_lines.append(f"BT /{font} {size} Tf {x} {y} Td ({_pdf_escape(text)}) Tj ET")
+            for item in items:
+                if item[0] == "text":
+                    _, font, size, x, y, text = item
+                    stream_lines.append(f"BT /{font} {size} Tf {x} {y} Td ({_pdf_escape(text)}) Tj ET")
+                elif item[0] == "text_color":
+                    _, font, size, x, y, text, color = item
+                    stream_lines.append(
+                        f"q {color[0]:.3f} {color[1]:.3f} {color[2]:.3f} rg "
+                        f"BT /{font} {size} Tf {x} {y} Td ({_pdf_escape(text)}) Tj ET Q"
+                    )
+                elif item[0] == "line":
+                    _, x1, y1, x2, y2, color, width = item
+                    stream_lines.append(
+                        f"q {color[0]:.3f} {color[1]:.3f} {color[2]:.3f} RG {width:.2f} w {x1} {y1} m {x2} {y2} l S Q"
+                    )
+                elif item[0] == "rect":
+                    _, x, y, rect_width, rect_height, fill, stroke = item
+                    if stroke:
+                        stream_lines.append(
+                            f"q {fill[0]:.3f} {fill[1]:.3f} {fill[2]:.3f} rg "
+                            f"{stroke[0]:.3f} {stroke[1]:.3f} {stroke[2]:.3f} RG 0.7 w "
+                            f"{x} {y} {rect_width} {rect_height} re B Q"
+                        )
+                    else:
+                        stream_lines.append(
+                            f"q {fill[0]:.3f} {fill[1]:.3f} {fill[2]:.3f} rg {x} {y} {rect_width} {rect_height} re f Q"
+                        )
 
             page_footer = f"Page {idx + 1} of {total_pages}"
             if footer_text:
@@ -177,34 +211,170 @@ def render_payment_receipt_pdf(payment, *, advance_voucher: bool = False, reprin
     if reprint:
         title = f"{title} (REPRINT)"
 
-    pdf.add_line(hospital.legal_name or hospital.display_name, size=14, bold=True, step=18)
-    pdf.add_line(f"GSTIN: {hospital.gstin or 'N/A'}  |  Phone: {hospital.phone or '-'}", size=9)
-    pdf.add_divider()
-    pdf.add_line(title, size=12, bold=True, step=16)
+    navy = (0.10, 0.19, 0.29)
+    teal = (0.07, 0.48, 0.47)
+    muted = (0.39, 0.45, 0.51)
+    border = (0.86, 0.89, 0.92)
+    pale = (0.95, 0.97, 0.98)
+
+    def text(value, x, y, *, size=9, bold=False, color=navy, right=False):
+        value = str(value or "-")
+        # Helvetica average glyph width is close to 0.52 em; sufficient for right-aligned amounts.
+        if right:
+            x -= int(len(value) * size * 0.52)
+        pdf.add_text_at(value, x=x, y=y, size=size, bold=bold)
+        if color != navy:
+            # Overlaying color is handled by the builder through text-color commands below.
+            pdf.pages[-1][-1] = ("text_color", "F2" if bold else "F1", size, x, y, value, color)
+
+    def info_card(x, y_top, width, heading, lines):
+        height = 105
+        pdf.add_rect_at(x=x, y=y_top - height, width=width, height=height, fill=(1, 1, 1), stroke=border)
+        pdf.add_rect_at(x=x, y=y_top - 23, width=width, height=23, fill=pale)
+        text(heading, x + 12, y_top - 16, size=8, bold=True, color=teal)
+        y = y_top - 39
+        for label, value in lines:
+            if value:
+                text(f"{label}: {value}"[:76], x + 12, y, size=8)
+                y -= 14
+
+    pdf.add_rect_at(x=0, y=824, width=A4_WIDTH, height=18, fill=teal)
+    hospital_name = hospital.legal_name or hospital.display_name or "Hospital"
+    text(hospital_name[:56], 40, 800, size=15, bold=True)
+    details = [v for v in (hospital.address, hospital.phone, hospital.email) if v]
+    for index, detail in enumerate(details[:2]):
+        text(detail.replace("\n", ", ")[:82], 40, 784 - index * 13, size=8, color=muted)
+    if hospital.gstin:
+        text(f"GSTIN: {hospital.gstin}", 555, 784, size=8, color=muted, right=True)
+    if hospital.pdf_header_text:
+        text(hospital.pdf_header_text.replace("\n", " ")[:90], 40, 757, size=8, color=muted)
+
+    text(title, 297, 729, size=14, bold=True, color=teal, right=True)
     receipt_no = payment.receipt.receipt_number if hasattr(payment, "receipt") else str(payment.id)[:12]
-    pdf.add_line(f"Receipt No: {receipt_no}    Date: {payment.received_at.strftime('%Y-%m-%d %H:%M')}", size=10)
-    pdf.add_line(f"Patient: {payment.patient.legal_name} (UHID/MRN: {payment.patient.mrn})", size=10)
-    pdf.add_line(
-        f"Method: {payment.payment_method.name}    Ref: {payment.external_reference or '-'}    Status: {payment.status.upper()}",
-        size=10,
-    )
-    pdf.add_line(f"Amount Received: {payment.currency} {payment.amount}", size=11, bold=True)
-    pdf.add_line(
-        f"Allocated: {payment.currency} {payment.allocated_amount}  |  Unallocated: {payment.currency} {payment.unallocated_amount}",
-        size=10,
-    )
+    issued = payment.received_at.strftime("%d %b %Y, %I:%M %p")
+    pdf.add_rect_at(x=40, y=687, width=515, height=27, fill=pale)
+    text(f"Receipt No: {receipt_no}", 52, 697, size=9, bold=True)
+    text(f"Date of Issue: {issued}", 330, 697, size=9, bold=True)
 
-    allocs = list(payment.allocations.select_related("invoice").all())
-    if allocs:
-        pdf.add_divider()
-        pdf.add_line("Invoice Allocations", size=10, bold=True)
-        for alloc in allocs:
-            inv_no = alloc.invoice.invoice_number or str(alloc.invoice_id)[:8]
-            pdf.add_line(f"- Invoice {inv_no}: {payment.currency} {alloc.amount}", size=9)
+    patient = payment.patient
+    patient_lines = [("Patient ID", patient.mrn), ("Phone", patient.phone), ("Email", patient.email)]
+    if patient.address_line:
+        patient_lines.append(("Address", patient.address_line))
+    info_card(40, 674, 250, "HOSPITAL / CLINIC INFORMATION", [
+        ("Name", hospital_name), ("Address", hospital.address.replace("\n", ", ") if hospital.address else ""),
+        ("Phone", hospital.phone), ("Email", hospital.email), ("GSTIN", hospital.gstin),
+    ])
+    info_card(305, 674, 250, "PATIENT INFORMATION", [("Name", patient.legal_name), *patient_lines])
 
-    pdf.add_line("", size=8, step=16)
+    allocations = list(payment.allocations.select_related("invoice", "invoice__visit").prefetch_related("invoice__lines").all())
+    invoices = list({allocation.invoice_id: allocation.invoice for allocation in allocations}.values())
+    receipt_lines = []
+    for allocation in allocations:
+        invoice = allocation.invoice
+        service_date = (
+            invoice.visit.visit_date.strftime("%d %b %Y") if invoice.visit_id
+            else (invoice.posted_at or invoice.created_at).strftime("%d %b %Y")
+        )
+        for line in invoice.lines.all():
+            receipt_lines.append((
+                line.description_snapshot, service_date, line.quantity, line.unit_price,
+                line.line_total, invoice.invoice_number or str(invoice.id)[:8],
+            ))
+    if not receipt_lines:
+        receipt_lines.append(("Advance payment / unallocated amount", issued[:11], Decimal("1"), payment.amount, payment.amount, "-"))
+
+    text("Medical Services & Charges", 40, 561, size=11, bold=True)
+    text("Invoice charges associated with this payment", 555, 561, size=8, color=muted, right=True)
+
+    def draw_table_header(y):
+        pdf.add_rect_at(x=40, y=y - 7, width=515, height=23, fill=navy)
+        for label, x in (("No.", 48), ("Description of Service", 75), ("Date", 315), ("Qty.", 391), ("Unit Price", 443), ("Total", 548)):
+            text(label, x, y, size=8, bold=True, color=(1, 1, 1), right=(label in ("Qty.", "Unit Price", "Total")))
+
+    def draw_receipt_line(number, item, y):
+        description, service_date, quantity, unit_price, total, invoice_no = item
+        if number % 2 == 0:
+            pdf.add_rect_at(x=40, y=y - 7, width=515, height=20, fill=(0.98, 0.99, 0.995))
+        text(f"{number}.", 48, y, size=8)
+        text(description[:39], 75, y, size=8)
+        text(service_date, 315, y, size=8)
+        text(f"{quantity:g}" if isinstance(quantity, Decimal) else quantity, 391, y, size=8, right=True)
+        text(f"{payment.currency} {unit_price:.2f}", 443, y, size=8, right=True)
+        text(f"{payment.currency} {total:.2f}", 548, y, size=8, bold=True, right=True)
+        pdf.add_rule_at(x1=40, y1=y - 8, x2=555, y2=y - 8, color=border, width=0.4)
+
+    y = 536
+    draw_table_header(y)
+    y -= 25
+    for idx, item in enumerate(receipt_lines, start=1):
+        if y < 185:
+            pdf._new_page()
+            text("PAYMENT RECEIPT (CONTINUED)", 40, 797, size=12, bold=True, color=teal)
+            y = 758
+            draw_table_header(y)
+            y -= 25
+        draw_receipt_line(idx, item, y)
+        y -= 21
+
+    subtotal = sum((invoice.subtotal for invoice in invoices), Decimal("0.00"))
+    discounts = sum((invoice.discount_total for invoice in invoices), Decimal("0.00"))
+    taxes = sum((invoice.tax_total for invoice in invoices), Decimal("0.00"))
+    invoice_total = sum((invoice.net_total for invoice in invoices), Decimal("0.00"))
+    outstanding = Decimal("0.00")
+    for invoice in invoices:
+        paid_total = invoice.payment_allocations.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+        outstanding += max(Decimal("0.00"), invoice.net_total - paid_total)
+
+    summary_top = y - 5
+    if summary_top < 142:
+        pdf._new_page()
+        summary_top = 780
+    summary_x = 325
+    summary_width = 230
+    summary_height = 119
+    pdf.add_rect_at(x=summary_x, y=summary_top - summary_height, width=summary_width, height=summary_height, fill=(1, 1, 1), stroke=border)
+    summary_rows = [
+        ("Subtotal", subtotal), ("Discount", -discounts), ("Tax Total", taxes),
+        ("Invoice Total", invoice_total), ("Amount Paid", payment.amount),
+        ("Outstanding Balance", outstanding),
+    ]
+    row_y = summary_top - 17
+    for index, (label, amount) in enumerate(summary_rows):
+        if index == 4:
+            pdf.add_rule_at(x1=summary_x + 10, y1=row_y + 7, x2=summary_x + summary_width - 10, y2=row_y + 7, color=border)
+        text(label, summary_x + 12, row_y, size=8, bold=(label in ("Amount Paid", "Outstanding Balance")))
+        text(f"{payment.currency} {amount:.2f}", summary_x + summary_width - 12, row_y, size=8, bold=(label in ("Amount Paid", "Outstanding Balance")), right=True)
+        row_y -= 17
+
+    payment_y = summary_top - summary_height - 27
+    if payment_y < 115:
+        pdf._new_page()
+        text("PAYMENT RECEIPT · PAYMENT DETAILS", 40, 807, size=12, bold=True, color=teal)
+        pdf.add_rule_at(x1=40, y1=794, x2=555, y2=794, color=border, width=1)
+        payment_y = 790
+    text("Payment Information", 40, payment_y, size=10, bold=True, color=teal)
+    payment_y -= 17
+    payment_rows = [
+        ("Payment Method", payment.payment_method.name), ("Reference", payment.external_reference or "-"),
+        ("Allocated to invoices", f"{payment.currency} {payment.allocated_amount:.2f}"),
+        ("Unallocated / advance", f"{payment.currency} {payment.unallocated_amount:.2f}"),
+        ("Payment status", payment.status.replace("_", " ").title()),
+        ("Due date", "As per invoice" if outstanding > Decimal("0.00") else "Paid"),
+    ]
+    for label, value in payment_rows:
+        text(f"{label}:", 40, payment_y, size=8, bold=True)
+        text(str(value)[:82], 145, payment_y, size=8)
+        payment_y -= 14
+
+    if payment.notes:
+        payment_y -= 5
+        text("Additional Notes", 40, payment_y, size=9, bold=True, color=teal)
+        payment_y -= 14
+        for note_line in payment.notes.replace("\r", "").split("\n")[:3]:
+            text(note_line[:105], 40, payment_y, size=8, color=muted)
+            payment_y -= 12
     cashier = payment.received_by.get_full_name() or payment.received_by.username if payment.received_by else "Cashier"
-    pdf.add_line(f"Authorized Signatory: {cashier}", size=9, bold=True)
+    text(f"Received by: {cashier}", 40, max(58, payment_y - 5), size=8, bold=True)
     return pdf.build(footer_text=hospital.pdf_footer_text)
 
 
