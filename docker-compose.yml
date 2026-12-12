@@ -37,6 +37,11 @@ services:
       # Startup options
       RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
       SEED_ROLES: ${SEED_ROLES:-true}
+      # Optional initial admin account (created only if username does not already exist)
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_FULL_NAME: ${ADMIN_FULL_NAME:-System Admin}
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
       # Hospital defaults & policies
       TIME_ZONE: ${TIME_ZONE:-Asia/Kolkata}

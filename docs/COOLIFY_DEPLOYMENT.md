@@ -74,8 +74,15 @@ HOSPITAL_DISPLAY_NAME=City Care Hospital
 HOSPITAL_SHORT_NAME=City Care
 ```
 
-## 4. Create the First Admin User (One-Time)
-In Coolify's terminal for the `backend` container:
+## 4. Create the First Admin User (Automatic via Env)
+Set these optional environment variables in Coolify (the account is created only once if `ADMIN_USERNAME` does not already exist, and is automatically assigned the `system_admin` role):
+```env
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=your_strong_admin_password
+ADMIN_EMAIL=admin@hospital.local
+ADMIN_FULL_NAME=System Admin
+```
+Alternatively, you can create one manually in Coolify's terminal for the `backend` container:
 ```sh
 python manage.py createsuperuser
 ```
