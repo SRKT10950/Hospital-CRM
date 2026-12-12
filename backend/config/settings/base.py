@@ -21,6 +21,10 @@ def _split_csv_env(name: str, default: str = "") -> list[str]:
 SECRET_KEY = os.environ.get("SECRET_KEY", "")
 DEBUG = os.environ.get("DEBUG", "false").lower() in ("1", "true", "yes")
 ALLOWED_HOSTS = _split_csv_env("ALLOWED_HOSTS", "localhost,127.0.0.1")
+if "*" not in ALLOWED_HOSTS:
+    for _loopback in ("127.0.0.1", "localhost"):
+        if _loopback not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_loopback)
 
 INSTALLED_APPS = [
     "daphne",
