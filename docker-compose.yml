@@ -107,7 +107,7 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-healthcare_crm}
       POSTGRES_USER: ${DB_USER:-app_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD when using local-db profile}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
