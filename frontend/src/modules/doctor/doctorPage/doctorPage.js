@@ -1,6 +1,7 @@
 import { LightningElement, api, track } from 'lwc';
 import { hasPermission } from '../../../services/authService.js';
 import { referPatientForIpd } from '../../../services/ipdService.js';
+import { startLiveSync } from '../../../services/liveSyncService.js';
 import {
   getAuthorizedPatientSummary,
   getDoctorDashboard,
@@ -79,8 +80,17 @@ export default class DoctorPage extends LightningElement {
     follow_up_plan: '',
   };
 
+  _stopLiveSync = null;
+  _liveSyncInFlight = false;
+
   connectedCallback() {
     this.refreshAll();
+    this._stopLiveSync = startLiveSync(() => this.syncLiveWorkspace(), { domains: ['reception', 'opd'] });
+  }
+
+  disconnectedCallback() {
+    this._stopLiveSync?.();
+    this._stopLiveSync = null;
   }
 
   get canManageOpd() {
@@ -259,9 +269,11 @@ export default class DoctorPage extends LightningElement {
     }
   }
 
-  async refreshAll() {
-    this.isLoading = true;
-    this.errorMessage = '';
+  async refreshAll({ quiet = false } = {}) {
+    if (!quiet) {
+      this.isLoading = true;
+      this.errorMessage = '';
+    }
     try {
       const dash = await getDoctorDashboard(this.filterDate);
       this.dashboard = dash.counts || this.dashboard;
@@ -277,9 +289,19 @@ export default class DoctorPage extends LightningElement {
       this.rows = res.results || [];
       this.totalCount = res.count || 0;
     } catch (err) {
-      this.errorMessage = err?.message || 'Failed to load doctor portal.';
+      if (!quiet) this.errorMessage = err?.message || 'Failed to load doctor portal.';
     } finally {
-      this.isLoading = false;
+      if (!quiet) this.isLoading = false;
+    }
+  }
+
+  async syncLiveWorkspace() {
+    if (this.isLoading || this._liveSyncInFlight) return;
+    this._liveSyncInFlight = true;
+    try {
+      await this.refreshAll({ quiet: true });
+    } finally {
+      this._liveSyncInFlight = false;
     }
   }
 

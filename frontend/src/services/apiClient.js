@@ -133,6 +133,7 @@ export async function apiRequest(path, options = {}) {
     headers: requestHeaders,
     body: serializedBody,
     credentials: 'include',
+    cache: upperMethod === 'GET' ? 'no-store' : 'default',
   });
 
   if (response.status === 204) {

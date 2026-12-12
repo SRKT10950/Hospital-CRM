@@ -23,6 +23,7 @@ DEBUG = os.environ.get("DEBUG", "false").lower() in ("1", "true", "yes")
 ALLOWED_HOSTS = _split_csv_env("ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
+    "daphne",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -32,6 +33,7 @@ INSTALLED_APPS = [
     # Third-party
     "rest_framework",
     "corsheaders",
+    "channels",
     # Local apps
     "apps.core",
     "apps.accounts",
@@ -55,6 +57,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "apps.core.middleware.RequestIdMiddleware",
+    "apps.core.middleware.BroadcastDataChangesMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -80,13 +83,50 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "")
-DATABASES = {
-    "default": dj_database_url.parse(
-        DATABASE_URL or "postgresql://app_user:change-me@127.0.0.1:5432/healthcare_crm",
-        conn_max_age=600,
+CHANNEL_REDIS_URL = os.environ.get("CHANNEL_REDIS_URL", "").strip()
+CHANNEL_LAYERS = {
+    "default": (
+        {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {"hosts": [CHANNEL_REDIS_URL]},
+        }
+        if CHANNEL_REDIS_URL
+        else {"BACKEND": "channels.layers.InMemoryChannelLayer"}
     )
 }
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+DB_HOST = os.environ.get("DB_HOST", "").strip()
+DB_PORT = os.environ.get("DB_PORT", "5432").strip() or "5432"
+DB_NAME = os.environ.get("DB_NAME", "").strip()
+DB_USER = os.environ.get("DB_USER", "").strip()
+DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
+DB_SSLMODE = os.environ.get("DB_SSLMODE", "").strip()
+
+if DATABASE_URL:
+    _db_config = dj_database_url.parse(DATABASE_URL, conn_max_age=600)
+elif DB_HOST and DB_NAME and DB_USER:
+    _db_config = {
+        "ENGINE": "django.db.backends.postgresql",
+        "HOST": DB_HOST,
+        "PORT": DB_PORT,
+        "NAME": DB_NAME,
+        "USER": DB_USER,
+        "PASSWORD": DB_PASSWORD,
+        "CONN_MAX_AGE": 600,
+    }
+else:
+    _db_config = dj_database_url.parse(
+        "postgresql://app_user:change-me@127.0.0.1:5432/healthcare_crm",
+        conn_max_age=600,
+    )
+
+if DB_SSLMODE:
+    _db_config.setdefault("OPTIONS", {})["sslmode"] = DB_SSLMODE
+
+HAS_CONFIGURED_DB = bool(DATABASE_URL or (DB_HOST and DB_NAME and DB_USER))
+
+DATABASES = {"default": _db_config}
 
 AUTH_USER_MODEL = "accounts.User"
 

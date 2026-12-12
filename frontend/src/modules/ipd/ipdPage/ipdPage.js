@@ -7,6 +7,7 @@ import {
   showWarningToast,
 } from '../../../services/toastService.js';
 import { listCatalogServices } from '../../../services/invoiceService.js';
+import { startLiveSync } from '../../../services/liveSyncService.js';
 import {
   amendAdmissionVital,
   captureDailyCharge,
@@ -75,9 +76,17 @@ export default class IpdPage extends LightningElement {
   showAmendVitalModal = false;
   amendVitalId = '';
   amendVitalReason = '';
+  _stopLiveSync = null;
+  _liveSyncInFlight = false;
 
   connectedCallback() {
     this.loadInitialData();
+    this._stopLiveSync = startLiveSync(() => this.syncLiveCensus(), { domains: ['ipd', 'discharges'] });
+  }
+
+  disconnectedCallback() {
+    this._stopLiveSync?.();
+    this._stopLiveSync = null;
   }
 
   async loadInitialData() {
@@ -198,15 +207,25 @@ export default class IpdPage extends LightningElement {
     this.bannerMessage = '';
   }
 
-  async loadAdmissions() {
-    this.isLoading = true;
+  async loadAdmissions(quiet = false) {
+    if (!quiet) this.isLoading = true;
     try {
       const res = await listAdmissions({ search: this.search, status: this.statusFilter });
       this.admissions = res?.results || [];
     } catch (err) {
-      this.setBanner(err.message || 'Failed to load admissions.', 'danger');
+      if (!quiet) this.setBanner(err.message || 'Failed to load admissions.', 'danger');
     } finally {
-      this.isLoading = false;
+      if (!quiet) this.isLoading = false;
+    }
+  }
+
+  async syncLiveCensus() {
+    if (this.viewMode !== 'census' || this.isLoading || this.isSaving || this.showAdmitModal || this._liveSyncInFlight) return;
+    this._liveSyncInFlight = true;
+    try {
+      await Promise.all([this.loadAdmissions(true), this.loadAvailability()]);
+    } finally {
+      this._liveSyncInFlight = false;
     }
   }
 

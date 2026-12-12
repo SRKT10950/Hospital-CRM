@@ -2,7 +2,7 @@
   <shared-toast-container></shared-toast-container>
   <template lwc:if={isBootstrapping}>
     <div class="bootstrap-wrap">
-      <shared-loading-state message="Initializing Healthcare CRM..."></shared-loading-state>
+      <shared-loading-state message={bootstrapMessage}></shared-loading-state>
     </div>
   </template>
 

@@ -142,6 +142,7 @@
     <template lwc:else>
       <div class="opd-toolbar">
         <h2 class="page-heading">OPD Consultation Queue</h2>
+        <span class="live-sync-note"><i aria-hidden="true"></i>Live updates</span>
         <div class="filter-group">
           <input type="date" aria-label="Queue date" value={filterDate} onchange={handleDateChange} />
           <select aria-label="Department filter" onchange={handleDeptChange}>

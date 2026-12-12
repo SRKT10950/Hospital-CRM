@@ -4,6 +4,9 @@
   gap: 1rem;
 }
 
+.live-sync-note { display: inline-flex; align-items: center; gap: 7px; color: #4d7770; font-size: .75rem; font-weight: 650; white-space: nowrap; }
+.live-sync-note i { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #27a47d; box-shadow: 0 0 0 3px #e2f4ed; }
+
 .banner {
   padding: 0.75rem 1rem;
   border-radius: 8px;

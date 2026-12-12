@@ -1,6 +1,7 @@
 import { LightningElement, api, track } from 'lwc';
 import { hasPermission } from '../../../services/authService.js';
 import { listSettingsItems } from '../../../services/settingsService.js';
+import { startLiveSync } from '../../../services/liveSyncService.js';
 import {
   OBSERVATION_CODES,
   addObservation,
@@ -64,10 +65,18 @@ export default class OpdPage extends LightningElement {
   };
 
   queueColumns = QUEUE_COLUMNS;
+  _stopLiveSync = null;
+  _liveSyncInFlight = false;
 
   connectedCallback() {
     this.loadDepartments();
     this.loadQueue();
+    this._stopLiveSync = startLiveSync(() => this.syncLiveQueue(), { domains: ['reception', 'opd'] });
+  }
+
+  disconnectedCallback() {
+    this._stopLiveSync?.();
+    this._stopLiveSync = null;
   }
 
   get canManage() {
@@ -172,9 +181,11 @@ export default class OpdPage extends LightningElement {
     }
   }
 
-  async loadQueue() {
-    this.isLoading = true;
-    this.errorMessage = '';
+  async loadQueue(quiet = false) {
+    if (!quiet) {
+      this.isLoading = true;
+      this.errorMessage = '';
+    }
     try {
       const data = await listOpdQueue({
         date: this.filterDate,
@@ -184,9 +195,19 @@ export default class OpdPage extends LightningElement {
       this.queue = data.results || [];
       this.totalCount = data.count || 0;
     } catch (err) {
-      this.errorMessage = err?.message || 'Failed to load OPD queue.';
+      if (!quiet) this.errorMessage = err?.message || 'Failed to load OPD queue.';
     } finally {
-      this.isLoading = false;
+      if (!quiet) this.isLoading = false;
+    }
+  }
+
+  async syncLiveQueue() {
+    if (this.selectedEncounter || this.isLoading || this._liveSyncInFlight) return;
+    this._liveSyncInFlight = true;
+    try {
+      await this.loadQueue(true);
+    } finally {
+      this._liveSyncInFlight = false;
     }
   }
 

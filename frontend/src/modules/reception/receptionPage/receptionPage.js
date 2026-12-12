@@ -21,6 +21,7 @@ import {
 } from '../../../services/receptionService.js';
 import { listSettingsItems } from '../../../services/settingsService.js';
 import { showErrorToast, showSuccessToast } from '../../../services/toastService.js';
+import { startLiveSync } from '../../../services/liveSyncService.js';
 
 const GENDER_OPTIONS = [
   { value: '', label: '-- Select Gender --' },
@@ -145,9 +146,20 @@ export default class ReceptionPage extends LightningElement {
 
   @track openActionMenuId = null;
 
+  _stopLiveSync = null;
+  _liveSyncInFlight = false;
+
   connectedCallback() {
     this.loadReferenceCatalogs();
     this.refreshAll();
+    this._stopLiveSync = startLiveSync(() => this.syncLiveBoard(), {
+      domains: ['reception', 'opd', 'billing', 'invoices', 'patients'],
+    });
+  }
+
+  disconnectedCallback() {
+    this._stopLiveSync?.();
+    this._stopLiveSync = null;
   }
 
   get canManage() {
@@ -384,9 +396,11 @@ export default class ReceptionPage extends LightningElement {
     }
   }
 
-  async refreshAll() {
-    this.isLoading = true;
-    this.errorMessage = '';
+  async refreshAll({ quiet = false } = {}) {
+    if (!quiet) {
+      this.isLoading = true;
+      this.errorMessage = '';
+    }
     try {
       const [summary, a] = await Promise.all([
         getQueueSummary({
@@ -405,10 +419,25 @@ export default class ReceptionPage extends LightningElement {
       this.apptRows = a.results || [];
       this.totalCount = a.count || 0;
     } catch (err) {
-      this.errorMessage = err?.message || 'Failed to load appointments.';
-      showErrorToast(err, 'Failed to load appointments.');
+      if (!quiet) {
+        this.errorMessage = err?.message || 'Failed to load appointments.';
+        showErrorToast(err, 'Failed to load appointments.');
+      }
     } finally {
-      this.isLoading = false;
+      if (!quiet) this.isLoading = false;
+    }
+  }
+
+  async syncLiveBoard() {
+    const modalOpen = this.createModalOpen || this.vitalsModalOpen || this.paymentModalOpen ||
+      this.discountModalOpen || this.cancelModalOpen;
+    const saving = this.isSubmitting || this.isSavingVitals || this.isSavingPayment || this.isSavingDiscount;
+    if (this.isLoading || this._liveSyncInFlight || modalOpen || saving) return;
+    this._liveSyncInFlight = true;
+    try {
+      await this.refreshAll({ quiet: true });
+    } finally {
+      this._liveSyncInFlight = false;
     }
   }
 

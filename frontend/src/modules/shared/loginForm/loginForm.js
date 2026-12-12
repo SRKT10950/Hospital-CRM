@@ -10,7 +10,9 @@ export default class LoginForm extends LightningElement {
   @track localError = '';
 
   get brandName() {
-    return this.branding?.short_name || this.branding?.display_name || 'Healthcare CRM';
+    // eslint-disable-next-line no-undef
+    const envName = typeof __HOSPITAL_DISPLAY_NAME__ !== 'undefined' ? __HOSPITAL_DISPLAY_NAME__ : '';
+    return this.branding?.short_name || this.branding?.display_name || envName || 'Hospital Portal';
   }
 
   get logoUrl() {

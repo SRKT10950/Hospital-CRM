@@ -178,11 +178,21 @@ export default class Root extends LightningElement {
     return hasPermission(this.user, this.activeRoute.requiredPermission);
   }
 
+  get displayName() {
+    // eslint-disable-next-line no-undef
+    const envName = typeof __HOSPITAL_DISPLAY_NAME__ !== 'undefined' ? __HOSPITAL_DISPLAY_NAME__ : '';
+    return this.branding?.display_name || envName || 'Hospital Portal';
+  }
+
+  get bootstrapMessage() {
+    return `Initializing ${this.displayName}...`;
+  }
+
   get pageTitle() {
     if (this.activeRoute && this.hasRouteAccess) {
       return this.activeRoute.label;
     }
-    return 'Healthcare CRM';
+    return this.displayName;
   }
 
   get healthStatusLabel() {

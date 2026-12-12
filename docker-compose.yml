@@ -1,0 +1,121 @@
+# Coolify & Local Network (LAN) Docker Compose
+#
+# By default, this stack connects to an EXISTING PostgreSQL database using either:
+#   - DATABASE_URL=postgresql://user:pass@host:5432/dbname
+#   - OR DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD (optional DB_SSLMODE)
+#
+# To optionally start a bundled PostgreSQL container instead, set:
+#   COMPOSE_PROFILES=local-db
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: config.settings.production
+      CHANNEL_REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in Coolify environment variables}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost:3000}
+      # Cookie security: false for plain HTTP LAN access, true for HTTPS domains
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      CSRF_COOKIE_SECURE: ${CSRF_COOKIE_SECURE:-false}
+      # Existing database configuration (provide DATABASE_URL OR DB_HOST/DB_NAME/DB_USER/DB_PASSWORD)
+      DATABASE_URL: ${DATABASE_URL:-}
+      DB_HOST: ${DB_HOST:-}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:-}
+      DB_USER: ${DB_USER:-}
+      DB_PASSWORD: ${DB_PASSWORD:-}
+      DB_SSLMODE: ${DB_SSLMODE:-}
+      # Startup options
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-true}
+      SEED_ROLES: ${SEED_ROLES:-true}
+      GUNICORN_WORKERS: ${GUNICORN_WORKERS:-3}
+      # Hospital defaults & policies
+      TIME_ZONE: ${TIME_ZONE:-Asia/Kolkata}
+      HOSPITAL_DISPLAY_NAME: ${HOSPITAL_DISPLAY_NAME:-Healthcare CRM}
+      HOSPITAL_LEGAL_NAME: ${HOSPITAL_LEGAL_NAME:-Healthcare CRM}
+      HOSPITAL_SHORT_NAME: ${HOSPITAL_SHORT_NAME:-Care CRM}
+      HOSPITAL_BROWSER_TITLE: ${HOSPITAL_BROWSER_TITLE:-Healthcare CRM}
+      HOSPITAL_CURRENCY: ${HOSPITAL_CURRENCY:-INR}
+      HOSPITAL_GSTIN: ${HOSPITAL_GSTIN:-}
+      HOSPITAL_REGISTRATION_NUMBER: ${HOSPITAL_REGISTRATION_NUMBER:-}
+      HOSPITAL_ADDRESS: ${HOSPITAL_ADDRESS:-}
+      HOSPITAL_PHONE: ${HOSPITAL_PHONE:-}
+      HOSPITAL_EMAIL: ${HOSPITAL_EMAIL:-}
+      PATIENT_INACTIVITY_YEARS: ${PATIENT_INACTIVITY_YEARS:-2}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-change-me-in-production}
+      DISCHARGE_REQUIRE_FINANCIAL_CLEARANCE: ${DISCHARGE_REQUIRE_FINANCIAL_CLEARANCE:-true}
+      PRIVATE_STORAGE_ROOT: /app/private_storage
+    volumes:
+      - private_storage:/app/private_storage
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Relative /api/v1 works from any LAN IP/hostname via Nginx reverse proxy
+        CRM_API_BASE_URL: ${CRM_API_BASE_URL:-/api/v1}
+        HOSPITAL_DISPLAY_NAME: ${HOSPITAL_DISPLAY_NAME:-Healthcare CRM}
+        HOSPITAL_SHORT_NAME: ${HOSPITAL_SHORT_NAME:-Care CRM}
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Accessible on the local network at http://<server-lan-ip>:3000 (or change APP_PORT)
+      - "${APP_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # Pub/sub transport used by Django Channels for cross-session change events.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # Optional bundled PostgreSQL (disabled by default; enable with COMPOSE_PROFILES=local-db)
+  db:
+    image: postgres:16-alpine
+    profiles: ["local-db"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-healthcare_crm}
+      POSTGRES_USER: ${DB_USER:-app_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD when using local-db profile}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-app_user} -d ${DB_NAME:-healthcare_crm}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  private_storage:
+  postgres_data:
