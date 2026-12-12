@@ -1,4 +1,5 @@
 import { LightningElement, api } from 'lwc';
+import { buildApiUrl } from '../../../services/apiClient.js';
 import { hasPermission } from '../../../services/authService.js';
 import {
   showErrorToast,
@@ -129,8 +130,26 @@ export default class BillingPage extends LightningElement {
   }
 
   get selectedReceiptPdfUrl() {
-    return this.selectedPayment ? `/api/v1/billing/payments/${this.selectedPayment.id}/pdf/` : '';
+    return this.selectedPayment ? buildApiUrl(`/billing/payments/${this.selectedPayment.id}/pdf/`) : '';
   }
+
+  get receiptIssuedAt() {
+    return this.selectedPayment?.received_at
+      ? new Date(this.selectedPayment.received_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })
+      : '—';
+  }
+
+  get receiptAllocations() {
+    return (this.selectedPayment?.allocations || []).map((allocation) => ({
+      ...allocation,
+      amountDisplay: `${this.selectedPayment.currency} ${Number(allocation.amount || 0).toFixed(2)}`,
+      allocatedAtDisplay: allocation.allocated_at
+        ? new Date(allocation.allocated_at).toLocaleDateString()
+        : this.receiptIssuedAt,
+    }));
+  }
+
+  get hasReceiptAllocations() { return this.receiptAllocations.length > 0; }
 
   get openInvoicesRows() {
     return (this.balanceSummary?.open_invoices || []).map((inv) => ({
@@ -366,7 +385,79 @@ export default class BillingPage extends LightningElement {
   }
 
   printReceipt() {
-    window.print();
+    if (!this.selectedPayment) return;
+    const receiptEl = this.template.querySelector('.receipt-preview');
+    if (!receiptEl) {
+      showErrorToast('Receipt preview is not available to print.');
+      return;
+    }
+
+    const iframe = document.createElement('iframe');
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Receipt ${this.selectedPayment.receipt?.receipt_number || ''}</title>
+  <style>
+    @page { size: A4; margin: 16mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: #18232d; background: #ffffff; }
+    .receipt-preview { display: grid; gap: 18px; padding: 8px; }
+    .receipt-preview__header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #174b68; padding-bottom: 14px; }
+    .receipt-preview__brand { display: flex; align-items: center; gap: 12px; }
+    .receipt-preview__brand img { max-height: 44px; max-width: 140px; object-fit: contain; }
+    .receipt-preview__brand-mark { display: inline-flex; width: 40px; height: 40px; border-radius: 8px; background: #174b68; color: #fff; align-items: center; justify-content: center; font-weight: 700; }
+    .receipt-preview__title { text-align: right; display: grid; gap: 2px; }
+    .receipt-preview__title span { font-size: 11px; letter-spacing: 0.12em; color: #667784; font-weight: 700; }
+    .receipt-preview__title strong { font-size: 26px; color: #174b68; }
+    .receipt-preview__meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; background: #f5f8fa; border: 1px solid #d9e1e7; border-radius: 8px; padding: 12px 14px; }
+    .receipt-preview__meta span { display: grid; gap: 2px; }
+    .receipt-preview__meta small { font-size: 10px; letter-spacing: 0.08em; color: #667784; font-weight: 700; }
+    .receipt-status { text-transform: capitalize; }
+    .receipt-preview__parties { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .receipt-preview__party { border: 1px solid #d9e1e7; border-radius: 8px; padding: 12px 14px; display: grid; gap: 4px; font-size: 13px; }
+    .receipt-preview__party h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #667784; }
+    .receipt-preview__charges { display: grid; gap: 8px; }
+    .receipt-preview__section-head small { font-size: 10px; letter-spacing: 0.08em; color: #667784; font-weight: 700; }
+    .receipt-preview__section-head h4 { margin: 2px 0 0; font-size: 14px; }
+    .receipt-preview__table { width: 100%; border-collapse: collapse; border: 1px solid #d9e1e7; }
+    .receipt-preview__table th, .receipt-preview__table td { padding: 10px 12px; border-bottom: 1px solid #d9e1e7; text-align: left; font-size: 13px; }
+    .receipt-preview__table th { background: #f5f8fa; font-size: 11px; text-transform: uppercase; color: #526270; }
+    .receipt-preview__table td small { display: block; color: #667784; font-size: 11px; }
+    .num { text-align: right; }
+    .receipt-preview__bottom { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; align-items: stretch; }
+    .receipt-preview__payment-info { border: 1px solid #d9e1e7; border-radius: 8px; padding: 12px 14px; display: grid; gap: 6px; font-size: 13px; }
+    .receipt-preview__payment-info h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; color: #667784; }
+    .receipt-preview__payment-info p { margin: 0; display: flex; justify-content: space-between; gap: 12px; }
+    .receipt-preview__total-card { background: #174b68; color: #ffffff; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; justify-content: center; align-items: flex-end; gap: 4px; }
+    .receipt-preview__total-card span { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.85; }
+    .receipt-preview__total-card strong { font-size: 24px; }
+    .receipt-preview__notes { border-top: 1px solid #d9e1e7; padding-top: 10px; font-size: 13px; }
+    .receipt-preview__notes p { margin: 4px 0 0; color: #526270; }
+  </style>
+</head>
+<body>${receiptEl.outerHTML}</body>
+</html>`);
+    doc.close();
+
+    setTimeout(() => {
+      try {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      } finally {
+        setTimeout(() => iframe.remove(), 2000);
+      }
+    }, 150);
   }
 
   async openAllocateModal(event) {

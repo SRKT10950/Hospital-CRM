@@ -322,14 +322,74 @@
     <template lwc:if={showReceiptModal}>
       <shared-modal open={showReceiptModal} title="Payment Receipt" onclose={closeReceiptModal}>
         <template lwc:if={selectedPayment}>
-          <div class="receipt-box">
-            <p><strong>Receipt #:</strong> {selectedPayment.receipt.receipt_number}</p>
-            <p><strong>Hospital:</strong> {selectedPayment.hospital_name}</p>
-            <p><strong>Patient:</strong> {selectedPayment.patient_name} ({selectedPayment.patient_mrn})</p>
-            <p><strong>Method:</strong> {selectedPayment.payment_method_name}</p>
-            <p><strong>Reference:</strong> {selectedPayment.external_reference}</p>
-            <p><strong>Amount Paid:</strong> {selectedPayment.currency} {selectedPayment.amount}</p>
-            <p><strong>Status:</strong> {selectedPayment.status}</p>
+          <div class="receipt-preview">
+            <header class="receipt-preview__header">
+              <div class="receipt-preview__brand-mark" aria-hidden="true">+</div>
+              <div class="receipt-preview__hospital">
+                <strong>{selectedPayment.hospital_name}</strong>
+                <template lwc:if={selectedPayment.hospital_address}><span>{selectedPayment.hospital_address}</span></template>
+                <div class="receipt-preview__contact">
+                  <template lwc:if={selectedPayment.hospital_phone}><span>{selectedPayment.hospital_phone}</span></template>
+                  <template lwc:if={selectedPayment.hospital_email}><span>{selectedPayment.hospital_email}</span></template>
+                </div>
+              </div>
+              <div class="receipt-preview__title"><span>PAYMENT</span><strong>Receipt</strong></div>
+            </header>
+
+            <div class="receipt-preview__meta">
+              <span><small>RECEIPT NUMBER</small><strong>{selectedPayment.receipt.receipt_number}</strong></span>
+              <span><small>DATE OF ISSUE</small><strong>{receiptIssuedAt}</strong></span>
+              <span><small>STATUS</small><strong class="receipt-status">{selectedPayment.status}</strong></span>
+            </div>
+
+            <div class="receipt-preview__parties">
+              <section class="receipt-preview__party">
+                <h4>Hospital / clinic information</h4>
+                <strong>{selectedPayment.hospital_name}</strong>
+                <template lwc:if={selectedPayment.hospital_address}><span>{selectedPayment.hospital_address}</span></template>
+                <template lwc:if={selectedPayment.hospital_phone}><span>Phone: {selectedPayment.hospital_phone}</span></template>
+                <template lwc:if={selectedPayment.hospital_email}><span>Email: {selectedPayment.hospital_email}</span></template>
+              </section>
+              <section class="receipt-preview__party">
+                <h4>Patient information</h4>
+                <strong>{selectedPayment.patient_name}</strong>
+                <span>Patient ID: {selectedPayment.patient_mrn}</span>
+                <template lwc:if={selectedPayment.patient_phone}><span>Phone: {selectedPayment.patient_phone}</span></template>
+                <template lwc:if={selectedPayment.patient_email}><span>Email: {selectedPayment.patient_email}</span></template>
+                <template lwc:if={selectedPayment.patient_address}><span>{selectedPayment.patient_address}</span></template>
+              </section>
+            </div>
+
+            <section class="receipt-preview__charges">
+              <div class="receipt-preview__section-head"><div><small>PAYMENT BREAKDOWN</small><h4>Charges &amp; allocations</h4></div></div>
+              <div class="receipt-preview__table-wrap">
+                <table class="receipt-preview__table">
+                  <thead><tr><th>Description</th><th>Date</th><th class="num">Amount</th></tr></thead>
+                  <tbody>
+                    <template lwc:if={hasReceiptAllocations}>
+                      <template for:each={receiptAllocations} for:item="allocation">
+                        <tr key={allocation.id}><td><strong>Invoice {allocation.invoice_number}</strong><small>Allocated payment</small></td><td>{allocation.allocatedAtDisplay}</td><td class="num">{allocation.amountDisplay}</td></tr>
+                      </template>
+                    </template>
+                    <template lwc:else><tr><td><strong>Advance payment</strong><small>Unallocated balance</small></td><td>{receiptIssuedAt}</td><td class="num">{selectedPayment.currency} {selectedPayment.amount}</td></tr></template>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <div class="receipt-preview__bottom">
+              <section class="receipt-preview__payment-info">
+                <h4>Payment information</h4>
+                <p><span>Payment method</span><strong>{selectedPayment.payment_method_name}</strong></p>
+                <p><span>Reference</span><strong>{selectedPayment.external_reference}</strong></p>
+                <p><span>Amount allocated</span><strong>{selectedPayment.currency} {selectedPayment.allocated_amount}</strong></p>
+                <p><span>Unallocated / advance</span><strong>{selectedPayment.currency} {selectedPayment.unallocated_amount}</strong></p>
+              </section>
+              <section class="receipt-preview__total-card">
+                <span>Amount paid</span><strong>{selectedPayment.currency} {selectedPayment.amount}</strong>
+              </section>
+            </div>
+            <template lwc:if={selectedPayment.notes}><div class="receipt-preview__notes"><strong>Additional notes</strong><p>{selectedPayment.notes}</p></div></template>
           </div>
         </template>
         <div slot="footer" class="modal-actions">

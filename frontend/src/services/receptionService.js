@@ -76,3 +76,11 @@ export async function markAppointmentPayment(appointmentId, payload) {
     body: payload,
   });
 }
+
+export function listPublicAppointmentRequests() {
+  return apiRequest('/reception/appointment-requests/');
+}
+
+export function reviewPublicAppointmentRequest(requestId, action) {
+  return apiRequest(`/reception/appointment-requests/${requestId}/${action}/`, { method: 'POST', body: {} });
+}

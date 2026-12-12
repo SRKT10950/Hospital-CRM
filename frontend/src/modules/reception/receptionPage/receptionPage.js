@@ -15,8 +15,10 @@ import {
   createAppointment,
   getQueueSummary,
   listAppointments,
+  listPublicAppointmentRequests,
   markAppointmentPayment,
   recordAppointmentVitals,
+  reviewPublicAppointmentRequest,
   walkInCheckIn,
 } from '../../../services/receptionService.js';
 import { listSettingsItems } from '../../../services/settingsService.js';
@@ -90,6 +92,10 @@ export default class ReceptionPage extends LightningElement {
   @track departments = [];
   @track doctors = [];
   @track paymentMethods = [];
+  @track publicRequests = [];
+  @track requestsError = '';
+  @track reviewingRequestId = '';
+  @track showPublicRequests = false;
 
   @track isLoading = false;
   @track errorMessage = '';
@@ -214,6 +220,17 @@ export default class ReceptionPage extends LightningElement {
 
   get hasApptRows() {
     return this.apptRows.length > 0;
+  }
+
+  get pendingPublicRequestCount() { return this.publicRequests.length; }
+
+  get hasPublicRequests() { return this.publicRequests.length > 0; }
+
+  get formattedPublicRequests() {
+    return this.publicRequests.map((row) => ({
+      ...row,
+      requestedTime: row.scheduled_at ? new Date(row.scheduled_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '—',
+    }));
   }
 
   get formattedApptRows() {
@@ -402,6 +419,7 @@ export default class ReceptionPage extends LightningElement {
       this.errorMessage = '';
     }
     try {
+      if (this.canManage) this.refreshPublicRequests();
       const [summary, a] = await Promise.all([
         getQueueSummary({
           date: this.filterDate,
@@ -425,6 +443,33 @@ export default class ReceptionPage extends LightningElement {
       }
     } finally {
       if (!quiet) this.isLoading = false;
+    }
+  }
+
+  async refreshPublicRequests() {
+    try {
+      const result = await listPublicAppointmentRequests();
+      this.publicRequests = result.results || [];
+      this.requestsError = '';
+    } catch (err) {
+      this.requestsError = err?.message || 'Could not load new patient requests.';
+    }
+  }
+
+  togglePublicRequests() { this.showPublicRequests = !this.showPublicRequests; }
+
+  async reviewPublicRequest(event) {
+    const requestId = event.currentTarget.dataset.id;
+    const action = event.currentTarget.dataset.action;
+    this.reviewingRequestId = requestId;
+    try {
+      const result = await reviewPublicAppointmentRequest(requestId, action);
+      showSuccessToast(result.message || 'Request updated.');
+      await Promise.all([this.refreshPublicRequests(), this.refreshAll({ quiet: true })]);
+    } catch (err) {
+      showErrorToast(err, 'Could not review request.');
+    } finally {
+      this.reviewingRequestId = '';
     }
   }
 

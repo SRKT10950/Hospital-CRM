@@ -6,6 +6,11 @@ const DEFAULT_API_BASE =
 let unauthorizedHandler = null;
 let cachedCsrfToken = '';
 
+export function buildApiUrl(path) {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${DEFAULT_API_BASE}${normalizedPath}`;
+}
+
 export function setCsrfToken(token) {
   cachedCsrfToken = token || '';
 }
@@ -148,6 +153,9 @@ export async function apiRequest(path, options = {}) {
 
   if (!response.ok) {
     const apiError = parseErrorPayload(response.status, payload);
+    if (!apiError.requestId) {
+      apiError.requestId = response.headers.get('X-Request-ID') || '';
+    }
     if (response.status === 401 && !skipUnauthorizedHandler && unauthorizedHandler) {
       unauthorizedHandler(apiError);
     }
