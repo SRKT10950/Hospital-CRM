@@ -1,3 +1,7 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -10,10 +14,10 @@
 
 .modal-panel {
   width: 100%;
-  max-width: 680px;
+  max-width: 760px;
   max-height: 90vh;
   max-height: 90dvh;
-  overflow: auto;
+  overflow: hidden;
   background: var(--color-surface, #ffffff);
   border-radius: var(--radius-md, 10px);
   box-shadow: 0 12px 32px rgb(18 42 56 / 18%);
@@ -29,6 +33,7 @@
 }
 
 .modal-header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -43,23 +48,33 @@
 }
 
 .close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 0;
   background: transparent;
   color: var(--color-muted, #667784);
   font-size: 1.1rem;
   padding: 4px 8px;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 8px;
 }
 
 .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
 }
 
 .modal-footer {
+  flex: 0 0 auto;
   padding: 12px 20px;
   border-top: 1px solid var(--color-border, #d9e1e7);
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+  background: var(--color-surface, #ffffff);
 }

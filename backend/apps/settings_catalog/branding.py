@@ -1,4 +1,5 @@
 """Hospital branding cache, upload validation, and private asset storage."""
+import logging
 import os
 import uuid
 from pathlib import Path
@@ -8,6 +9,8 @@ from django.core.cache import cache
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.settings_catalog.models import HospitalProfile
+
+logger = logging.getLogger(__name__)
 
 BRANDING_CACHE_KEY = "hospital_branding_active_v1"
 BRANDING_CACHE_TTL = 300
@@ -44,11 +47,18 @@ def _resolve_branding_path(storage_key: str) -> Path:
 
 
 def invalidate_branding_cache() -> None:
-    cache.delete(BRANDING_CACHE_KEY)
+    try:
+        cache.delete(BRANDING_CACHE_KEY)
+    except Exception:
+        logger.exception("Failed to invalidate hospital branding cache.")
 
 
 def get_cached_branding() -> dict:
-    cached = cache.get(BRANDING_CACHE_KEY)
+    try:
+        cached = cache.get(BRANDING_CACHE_KEY)
+    except Exception:
+        logger.exception("Failed to read hospital branding cache.")
+        cached = None
     if cached is not None:
         return cached
 
@@ -102,7 +112,10 @@ def get_cached_branding() -> dict:
             ),
         }
 
-    cache.set(BRANDING_CACHE_KEY, data, BRANDING_CACHE_TTL)
+    try:
+        cache.set(BRANDING_CACHE_KEY, data, BRANDING_CACHE_TTL)
+    except Exception:
+        logger.exception("Failed to write hospital branding cache.")
     return data
 
 

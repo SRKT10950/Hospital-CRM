@@ -1,5 +1,6 @@
 """Transactional services for Invoices: server-side pricing, numbering, posting, void, and adjustments."""
 import uuid
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
@@ -118,6 +119,17 @@ def _create_priced_line(
         sort_order=sort_order,
         created_by=actor,
         updated_by=actor,
+    )
+
+
+def format_invoice_prefix(prefix: str, *, reference_date: date | None = None) -> str:
+    """Expand {YYYY}, {MM}, and {DD} date placeholders in an invoice sequence prefix."""
+    current = reference_date or timezone.localdate()
+    return (
+        (prefix or "")
+        .replace("{YYYY}", f"{current.year:04d}")
+        .replace("{MM}", f"{current.month:02d}")
+        .replace("{DD}", f"{current.day:02d}")
     )
 
 
@@ -303,7 +315,8 @@ def post_invoice(
     if sequence is None:
         raise ValidationError({"invoice_sequence": "No active invoice sequence configured for this hospital."})
 
-    assigned_number = f"{sequence.prefix}{sequence.next_number:06d}"
+    resolved_prefix = format_invoice_prefix(sequence.prefix)
+    assigned_number = f"{resolved_prefix}{sequence.next_number:06d}"
     sequence.next_number += 1
     sequence.updated_by = actor
     sequence.version += 1

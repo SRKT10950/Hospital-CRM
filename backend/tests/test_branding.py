@@ -1,5 +1,6 @@
 import shutil
 import tempfile
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
@@ -108,3 +109,37 @@ class HospitalBrandingTests(TestCase):
         stream = self.client.get("/api/v1/settings/branding/assets/logo/")
         self.assertEqual(stream.status_code, 200)
         self.assertEqual(b"".join(stream.streaming_content), png_bytes)
+
+    def test_hospital_profile_and_branding_survive_cache_outage(self):
+        self.client.force_authenticate(user=self.admin)
+
+        with (
+            patch("apps.settings_catalog.branding.cache.get", side_effect=ConnectionError("redis down")),
+            patch("apps.settings_catalog.branding.cache.set", side_effect=ConnectionError("redis down")),
+            patch("apps.settings_catalog.branding.cache.delete", side_effect=ConnectionError("redis down")),
+        ):
+            branding_resp = self.client.get("/api/v1/settings/branding/")
+            self.assertEqual(branding_resp.status_code, 200)
+            self.assertEqual(branding_resp.data["display_name"], "Apex Care")
+
+            patch_resp = self.client.patch(
+                f"/api/v1/settings/hospitals/{self.hospital.id}/",
+                {"display_name": "Apex Care Updated"},
+                format="json",
+            )
+            self.assertEqual(patch_resp.status_code, 200)
+            self.assertEqual(patch_resp.data["display_name"], "Apex Care Updated")
+
+            post_resp = self.client.post(
+                "/api/v1/settings/hospitals/",
+                {
+                    "code": "HOSP-NEW",
+                    "legal_name": "New Care Hospital Pvt Ltd",
+                    "display_name": "New Care",
+                    "currency": "INR",
+                    "patient_inactivity_years": 2,
+                },
+                format="json",
+            )
+            self.assertEqual(post_resp.status_code, 201)
+            self.assertEqual(post_resp.data["code"], "HOSP-NEW")

@@ -206,7 +206,7 @@ export const SETTINGS_CATEGORIES = [
     fields: [
       { name: 'hospital', label: 'Hospital', type: 'select', refEndpoint: '/settings/hospitals/', refLabel: 'display_name', required: true },
       { name: 'financial_year', label: 'Financial Year', type: 'text', required: true },
-      { name: 'prefix', label: 'Prefix', type: 'text', required: true },
+      { name: 'prefix', label: 'Prefix (supports {YYYY}, {MM}, {DD})', type: 'text', required: true },
       { name: 'next_number', label: 'Next Number', type: 'number', defaultValue: '1', required: true },
     ],
   },

@@ -193,7 +193,7 @@ class PaymentMethod(BaseModel):
 class InvoiceSequence(BaseModel):
     hospital = models.ForeignKey(HospitalProfile, on_delete=models.PROTECT, related_name="invoice_sequences")
     financial_year = models.CharField(max_length=20)
-    prefix = models.CharField(max_length=20)
+    prefix = models.CharField(max_length=40)
     next_number = models.PositiveIntegerField(default=1)
     is_active = models.BooleanField(default=True, db_index=True)
 

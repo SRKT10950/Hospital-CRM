@@ -280,3 +280,27 @@ class InvoiceWorkflowTests(TestCase):
         self.assertEqual(create_res.status_code, 201)
         post_res = self.client.post(f"/api/v1/invoices/{create_res.data['id']}/post/", {}, format="json")
         self.assertEqual(post_res.status_code, 400)
+
+    def test_invoice_prefix_expands_date_placeholders(self):
+        from django.utils import timezone
+
+        self.sequence.prefix = "INV-{YYYY}-{MM}-{DD}-"
+        self.sequence.next_number = 7
+        self.sequence.save(update_fields=["prefix", "next_number"])
+
+        self.client.force_authenticate(user=self.billing_user)
+        create_res = self.client.post(
+            "/api/v1/invoices/",
+            {
+                "patient": str(self.patient.id),
+                "lines": [{"service_catalog": str(self.service_lab.id), "quantity": "1.00"}],
+            },
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, 201)
+        post_res = self.client.post(f"/api/v1/invoices/{create_res.data['id']}/post/", {}, format="json")
+        self.assertEqual(post_res.status_code, 200)
+
+        today = timezone.localdate()
+        expected = f"INV-{today.year:04d}-{today.month:02d}-{today.day:02d}-000007"
+        self.assertEqual(post_res.data["invoice_number"], expected)

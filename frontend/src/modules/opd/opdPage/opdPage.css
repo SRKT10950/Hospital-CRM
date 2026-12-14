@@ -1,6 +1,18 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .opd-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+  min-width: 0;
 }
 
 .live-sync-note { display: inline-flex; align-items: center; gap: 7px; color: #4d7770; font-size: .75rem; font-weight: 650; white-space: nowrap; }
@@ -53,6 +65,8 @@
 .field input,
 .field textarea {
   min-height: 38px;
+  max-width: 100%;
+  min-width: 0;
   border: 1px solid var(--color-border, #d9e1e7);
   border-radius: 8px;
   padding: 8px 10px;
