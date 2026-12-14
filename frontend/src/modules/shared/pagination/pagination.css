@@ -1,3 +1,13 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .pager {
   display: flex;
   align-items: center;
@@ -24,9 +34,18 @@
   background: var(--color-surface, #ffffff);
   color: var(--color-text, #18232d);
   border-radius: var(--radius-sm, 6px);
+  min-height: 36px;
   padding: 6px 12px;
   font-weight: 600;
   font-size: 0.85rem;
+}
+
+@media (max-width: 560px), (pointer: coarse) {
+  .pager-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 14px;
+  }
 }
 
 .pager-btn:disabled {

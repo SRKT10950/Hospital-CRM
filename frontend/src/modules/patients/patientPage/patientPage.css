@@ -1,6 +1,18 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .pm-page {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
+  min-width: 0;
 }
 
 .pm-toolbar {
@@ -17,7 +29,8 @@
 }
 
 .pm-search {
-  flex: 1 1 320px;
+  flex: 1 1 280px;
+  min-width: 0;
 }
 
 .pm-filters {

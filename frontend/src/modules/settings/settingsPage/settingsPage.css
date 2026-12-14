@@ -1,8 +1,19 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .settings-layout {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 20px;
   align-items: start;
+  max-width: 1280px;
 }
 
 .cat-nav {
@@ -59,12 +70,21 @@
 
 .settings-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
+}
+
+@media (min-width: 768px) {
+  .settings-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
 }
 
 .field {
   display: grid;
   gap: 6px;
+  min-width: 0;
 }
 
 .field label {
@@ -143,7 +163,7 @@
 
 @media (max-width: 800px) {
   .settings-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .cat-nav {
@@ -152,14 +172,29 @@
     overflow-x: auto;
     overscroll-behavior-inline: contain;
     scrollbar-width: thin;
+    padding-bottom: 10px;
   }
 
-  .cat-tab { flex: 0 0 auto; white-space: nowrap; }
+  .cat-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
   .settings-header { flex-wrap: wrap; }
 }
 
 @media (max-width: 480px) {
   .settings-header { align-items: stretch; }
-  .settings-header .btn { width: 100%; }
-  .modal-actions { flex-wrap: wrap; }
+  .settings-header .btn { width: 100%; min-height: 44px; }
+  .modal-actions { flex-wrap: wrap; width: 100%; justify-content: flex-end; }
+  .modal-actions .btn { min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+  .cat-tab,
+  .btn {
+    min-height: 44px;
+  }
 }

@@ -1,3 +1,12 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:host {
+  display: block;
+  min-width: 0;
+}
+
 .skip-link {
   position: absolute;
   left: -9999px;
@@ -32,16 +41,16 @@
 .sidebar {
   background: linear-gradient(180deg, #102e39 0%, #123843 58%, #153e47 100%);
   color: #ffffff;
-  padding: 24px 15px 18px;
+  padding: 20px 15px 16px;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 16px;
   height: 100vh;
   height: 100dvh;
-  min-height: 100vh;
   position: sticky;
   top: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .sidebar-header {
@@ -76,11 +85,16 @@
 
 .mobile-close-btn {
   display: none;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   border: 0;
   color: #ffffff;
   font-size: 1.1rem;
-  padding: 4px 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  border-radius: 8px;
 }
 
 .nav-list {
@@ -157,12 +171,16 @@
 
 .menu-toggle-btn {
   display: none;
+  align-items: center;
+  justify-content: center;
   background: var(--color-brand-100, #e8f2f7);
   color: var(--color-brand-700, #174b68);
   border: 0;
   border-radius: var(--radius-sm, 6px);
+  min-width: 44px;
+  min-height: 44px;
   padding: 6px 10px;
-  font-size: 1rem;
+  font-size: 1.1rem;
 }
 
 .page-title {
@@ -199,7 +217,8 @@
 .logout-btn {
   border: 1px solid #dce6e4;
   border-radius: 10px;
-  padding: 9px 14px;
+  min-height: 40px;
+  padding: 8px 14px;
   background: #ffffff;
   color: #435f64;
   font-weight: 600;
@@ -213,8 +232,8 @@
 .content {
   box-sizing: border-box;
   min-width: 0;
-  padding: clamp(20px, 2.5vw, 34px) clamp(20px, 3vw, 44px);
-  max-width: 1800px;
+  padding: clamp(20px, 2.5vw, 32px) clamp(20px, 3vw, 40px);
+  max-width: 1440px;
   width: 100%;
   margin: 0 auto;
 }
@@ -249,12 +268,20 @@
   .topbar { min-height: 68px; gap: 8px; padding: 8px 13px; }
   .user-summary { display: none; }
   .content { padding: 13px; }
-  .topbar-left, .topbar-right { gap: 8px; }
+  .topbar-left, .topbar-right { gap: 8px; min-width: 0; }
   .topbar-eyebrow { font-size: .52rem; }
   .page-title { font-size: 1.05rem; }
-  .logout-btn { padding: 8px 10px; font-size: .78rem; }
-  .menu-toggle-btn { min-height: 38px; }
+  .logout-btn { min-height: 44px; padding: 8px 12px; font-size: .8rem; }
+  .menu-toggle-btn { min-width: 44px; min-height: 44px; }
   .user-avatar { width: 34px; height: 34px; border-radius: 11px; }
+}
+
+@media (pointer: coarse) {
+  .logout-btn,
+  .menu-toggle-btn,
+  .mobile-close-btn {
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 360px) {

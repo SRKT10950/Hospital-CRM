@@ -1,3 +1,13 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+:host {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -49,7 +59,8 @@
   font-size: 0.82rem;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 560px), (pointer: coarse) {
   .data-table { min-width: 600px; }
   .data-table th, .data-table td { padding: 11px 12px; }
+  .row-action-btn { min-height: 44px; min-width: 44px; }
 }
